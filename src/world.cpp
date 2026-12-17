@@ -357,6 +357,7 @@ void AddSmoke(int x,int y,int r,int amt){ for(int j=-r;j<=r;j++) for(int i=-r;i<
 void AddFire(int x,int y,int r,int turns){ for(int j=-r;j<=r;j++) for(int i=-r;i<=r;i++){ int nx=x+i,ny=y+j; if(Air(nx,ny)&&At(nx,ny).t!=T_WATER&&i*i+j*j<=r*r+1&&LOS(x,y,nx,ny)) { At(nx,ny).fire=(uint8_t)std::max<int>(At(nx,ny).fire,turns); if(At(nx,ny).gas) IgniteGas(nx,ny); } } }
 
 void IgniteGas(int x,int y){
+  SFX_At(SFX_FIRE,x,y);
   if(!InB(x,y)||!At(x,y).gas) return;
   vector<int> st{Idx(x,y)}; vector<int> cells; vector<char> v(MW*MH,0); v[Idx(x,y)]=1;
   while(!st.empty()){ int i=st.back(); st.pop_back(); cells.push_back(i); int cx=i%MW, cy=i/MW;
@@ -371,6 +372,7 @@ void IgniteGas(int x,int y){
 }
 
 void ShockWater(int x,int y,int dmg,int src){
+  SFX_At(SFX_SHOCK,x,y);
   vector<int> cells;
   if(InB(x,y)&&At(x,y).t==T_WATER){
     vector<int> st{Idx(x,y)}; vector<char> v(MW*MH,0); v[Idx(x,y)]=1;
@@ -382,6 +384,7 @@ void ShockWater(int x,int y,int dmg,int src){
 }
 
 void StartBreach(int x,int y){
+  SFX_At(SFX_BREACH,x,y);
   for(auto& b:BREACHES) if(b.x==x&&b.y==y) return;
   BREACHES.push_back({x,y,5}); Log("HULL BREACH! Explosive decompression!",P::blood); SHAKE+=10;
 }
@@ -397,14 +400,14 @@ void HitProp(int x,int y,int dmg,int dt,int src){
       else { Log("A gas canister ruptures. Toxic cloud!",P::toxic); AddGas(x,y,2,8); }
       break;
     case PR_PIPE: if(c.ps==0||c.ps==255){ if(c.ps==0){ c.ps=8; Log("The pipe bursts. Gas is leaking!",P::toxic); AddGas(x,y,0,4); } } break;
-    case PR_TANK: if(dmg>=5){ c.p=0; c.decal=2; Log("A specimen tank shatters!",P::shock); Burst(x*16+8.f,y*16+8.f,12,{140,220,210,255},90);
+    case PR_TANK: if(dmg>=5){ SFX_At(SFX_GLASS,x,y); c.p=0; c.decal=2; Log("A specimen tank shatters!",P::shock); Burst(x*16+8.f,y*16+8.f,12,{140,220,210,255},90);
         for(int k=-1;k<=1;k++) for(int j=-1;j<=1;j++){ int nx=x+j,ny=y+k; if(InB(nx,ny)&&At(nx,ny).t==T_FLOOR&&!At(nx,ny).p&&rng.chance(70)) At(nx,ny).t=T_WATER; }
         if(MS.env==ENV_BIO||MS.faction==F_MURMUR) AddGas(x,y,1,5); } break;
-    case PR_CONSOLE: case PR_MACHINE: if(c.ps!=3){ c.ps=3; Burst(x*16+8.f,y*16+8.f,8,P::shock,90); if(c.p==PR_MACHINE&&(dt==DT_BLAST||dmg>=14)){ c.p=0; c.decal=2; Explode(x,y,1,8,DT_SHOCK,true,src); } } break;
+    case PR_CONSOLE: case PR_MACHINE: if(c.ps!=3){ SFX_At(SFX_SHOCK,x,y); c.ps=3; Burst(x*16+8.f,y*16+8.f,8,P::shock,90); if(c.p==PR_MACHINE&&(dt==DT_BLAST||dmg>=14)){ c.p=0; c.decal=2; Explode(x,y,1,8,DT_SHOCK,true,src); } } break;
     case PR_BUNK: case PR_SHELF: case PR_BENCH: case PR_PLANTER:
       if(dmg>=8&&rng.chance(dt==DT_BLAST?80:30)){ bool hasL=LOOT.count(Idx(x,y))&&!LOOT[Idx(x,y)].empty(); c.p=hasL?PR_LOOT:0; c.decal=2; Burst(x*16+8.f,y*16+8.f,8,{120,100,70,255},70); }
       break;
-    case PR_TERMINAL: if(c.ps!=3){ c.ps=3; Burst(x*16+8.f,y*16+8.f,8,P::shock,90); } break;
+    case PR_TERMINAL: if(c.ps!=3){ SFX_At(SFX_SHOCK,x,y); c.ps=3; Burst(x*16+8.f,y*16+8.f,8,P::shock,90); } break;
     case PR_MEDST: c.ps=1; break;
     case PR_GENERATOR: c.ps++; Burst(x*16+8.f,y*16+8.f,6,P::shock,90);
       if(c.ps>=2||dt==DT_BLAST){ c.p=0; MS.lights=false; Log("The generator detonates. Lights out!",P::fire); Explode(x,y,2,14,DT_SHOCK,true,src); ComputeFOV(); }
@@ -415,6 +418,7 @@ void HitProp(int x,int y,int dmg,int dt,int src){
 
 vector<Blast> BLASTS;
 void Explode(int x,int y,int r,int dmg,int dt,bool fire,int src){
+  SFX_At(SFX_EXPLODE,x,y,1,r>=2?0.85f:1.f);
   SHAKE+=3+r*3;
   BLASTS.push_back({x+0.5f,y+0.5f,(float)r+0.8f,0,0.55f, dt==DT_SHOCK?Color{120,200,255,255}: dt==DT_TOX?Color{140,230,60,255}:Color{255,150,50,255}});
   for(int i=0;i<18+r*10;i++){ float a=frng.f()*6.283f, s=40+frng.f()*120; PARTS.push_back({x*16+8.f,y*16+8.f,cosf(a)*s,sinf(a)*s,0,0.4f+frng.f()*0.5f,(float)(1+frng.range(0,2)), frng.chance(50)?P::fire:Color{255,220,120,255}}); }

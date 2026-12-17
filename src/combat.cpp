@@ -102,9 +102,11 @@ int HitChance(const Unit& a,int tx,int ty,const WStat& w){
 
 static Color DTCol(int dt){ switch(dt){ case DT_FIRE: return P::fire; case DT_SHOCK: return P::shock; case DT_TOX: return P::toxic; case DT_PSI: return P::psi; case DT_BLAST: return P::gold; } return P::ink; }
 
+static bool IsMech(int ui){ return ui>0&&ui<(int)U.size()&&U[ui].def>=0&&(ENEMIES[U[ui].def].flags&EF_MACHINE); }
 void DamageUnit(int ti,int dmg,int dt,int src,bool crit,bool melee){
   if(ti<0||ti>=(int)U.size()) return; Unit& t=U[ti]; if(!t.alive) return;
   bool isP=ti==0;
+  if(isP&&dmg>0) SFX_Play(SFX_HURT,0.8f);
   if(isP){
     if(dt==DT_KIN||dt==DT_BLAST) dmg=std::max(1,dmg-pc.st[ST_ARMOR]);
     else if(dt==DT_FIRE){ dmg = pc.perk[P_FIRE_IMMUNE]?0 : dmg*(100-std::min(90,pc.st[ST_RFIRE]))/100; }
@@ -118,7 +120,7 @@ void DamageUnit(int ti,int dmg,int dt,int src,bool crit,bool melee){
     if(dt==DT_KIN||dt==DT_BLAST) dmg=std::max(1,dmg-arm);
     if(e.flags&EF_MACHINE){ if(dt==DT_TOX) dmg=0; if(dt==DT_SHOCK) dmg=dmg*3/2; if(dt==DT_PSI) dmg/=2; }
     if(e.faction==F_MURMUR&&dt==DT_FIRE) dmg=dmg*13/10;
-    if(src>=0&&src<(int)U.size()){ if(t.team==1&&!t.aware) Pop(t.x,t.y,"!",P::acc); if(t.team==1){ t.aware=true; t.lkx=U[src].x; t.lky=U[src].y; } }
+    if(src>=0&&src<(int)U.size()){ if(t.team==1&&!t.aware){ Pop(t.x,t.y,"!",P::acc); SFX_At(SFX_ALERT,t.x,t.y); } if(t.team==1){ t.aware=true; t.lkx=U[src].x; t.lky=U[src].y; } }
   }
   if(dmg<=0){ Pop(t.x,t.y,"immune",P::dim); return; }
   t.hp-=dmg; t.flash=0.25f;
@@ -142,6 +144,7 @@ void DamageUnit(int ti,int dmg,int dt,int src,bool crit,bool melee){
 
 void KillUnit(int ti,int src){
   Unit& t=U[ti]; if(!t.alive) return; t.alive=false; t.hp=0;
+  if(ti>0) SFX_At(IsMech(ti)?SFX_KILL_MECH:SFX_KILL_ORG,t.x,t.y);
   if(ti==0){ pc.hp=0; GameOver(src>0&&src<(int)U.size()? "Killed by a "+ENEMIES[U[src].def].name : "Killed in the dark"); return; }
   const EnemyDef& e=ENEMIES[t.def];
   int x=t.x, y=t.y;
@@ -215,13 +218,26 @@ static void OnHitPerks(int ti,int dmg){
   (void)dmg;
 }
 
+static int WeaponSfx(int ai,const WStat& w){
+  if(ai==0){ const ItemDef* wd=Weapon();
+    if(!wd) return SFX_BLUNT;
+    if(w.melee) return wd->icon==SP_I_BLADE? SFX_BLADE : SFX_BLUNT;
+    if(w.dt==DT_FIRE) return SFX_FLAME; if(w.dt==DT_TOX) return SFX_SPIT; if(w.dt==DT_PSI) return SFX_PSI;
+    switch(wd->icon){ case SP_I_PISTOL: return SFX_PISTOL; case SP_I_SHOTGUN: return SFX_SHOTGUN; case SP_I_HEAVY: return SFX_HEAVY; case SP_I_ENERGY: return SFX_ENERGY; case SP_I_PSI: return SFX_PSI; default: break; }
+    return w.dt==DT_SHOCK? SFX_ENERGY : SFX_RIFLE; }
+  const EnemyDef& e=ENEMIES[U[ai].def]; bool mech=(e.flags&EF_MACHINE)!=0;
+  if(w.melee) return mech? SFX_BLUNT : (U[ai].def==E_THUG||U[ai].def==E_CHIEF? SFX_BLUNT : SFX_CLAW);
+  if(w.dt==DT_FIRE) return SFX_FLAME; if(w.dt==DT_TOX) return SFX_SPIT; if(w.dt==DT_PSI) return SFX_PSI; if(w.dt==DT_SHOCK) return SFX_ENERGY;
+  if(mech) return w.shots>1? SFX_RIFLE : SFX_ENERGY;
+  return w.aoe>0||U[ai].def==E_SCATTER? SFX_SHOTGUN : (w.shots>1? SFX_RIFLE : SFX_PISTOL); }
 void DoAttack(int ai,int tx,int ty,int accBonus,bool forceCrit,float dmgMul,bool freeShot){
   Unit& a=U[ai]; WStat w=UnitWeapon(a); bool isP=ai==0;
-  if(isP&&!w.melee){ const ItemDef* wd=Weapon(); if(wd&&wd->mag>0){ Inst& wi=WeaponInst(); if(wi.mag<=0){ Log("Click. Magazine empty - reload with R.",P::acc); return; }
+  if(isP&&!w.melee){ const ItemDef* wd=Weapon(); if(wd&&wd->mag>0){ Inst& wi=WeaponInst(); if(wi.mag<=0){ SFX_Play(SFX_EMPTY); Log("Click. Magazine empty - reload with R.",P::acc); return; }
       if(!(pc.perk[P_AMMO_SAVER]&&rng.chance(30))) wi.mag--; } }
   if(!freeShot) a.ap-=w.apc;
   if(tx!=a.x) a.face = tx<a.x;
   int shots=w.shots+((isP&&pc.perk[P_DOUBLE_TAP]&&!w.melee)?1:0);
+  { int sf=WeaponSfx(ai,w); SFX_At(sf,a.x,a.y,shots,(ai>0&&IsMech(ai))?1.12f:1.f); }
   if(w.noise>0) Alert(a.x,a.y,w.noise);
   if(isP&&!w.melee&&w.noise>0) Alert(tx,ty,3);
   int ti0=UnitAt(tx,ty);
@@ -238,10 +254,11 @@ void DoAttack(int ai,int tx,int ty,int accBonus,bool forceCrit,float dmgMul,bool
     }
     int ch=HitChance(a,ix,iy,w)+accBonus; ch=std::min(98,ch);
     bool hit=rng.chance(ch);
-    if(hitWindow){ At(ix,iy).t=T_WINDOW_BROKEN; StartBreach(ix,iy); TRACERS.push_back({a.x*16+8.f,a.y*16+8.f,ix*16+8.f,iy*16+8.f,0.15f,P::gold}); continue; }
+    if(hitWindow){ SFX_At(SFX_GLASS,ix,iy); At(ix,iy).t=T_WINDOW_BROKEN; StartBreach(ix,iy); TRACERS.push_back({a.x*16+8.f,a.y*16+8.f,ix*16+8.f,iy*16+8.f,0.15f,P::gold}); continue; }
     if(hit){
       anyHit=true; bool crit=false; int dmg=RollDamage(ai,ti,w,crit,forceCrit,dmgMul);
       if(ti>=0){
+        SFX_At(IsMech(ti)||(ti==0&&RACES[pc.race].mech)?SFX_HIT_METAL:SFX_HIT_FLESH,U[ti].x,U[ti].y);
         DamageUnit(ti,dmg,w.dt,ai,crit,w.melee);
         if(isP) OnHitPerks(ti,dmg);
         if(isP&&w.melee&&pc.perk[P_CLEAVE]) for(int k=0;k<8;k++){ int o=UnitAt(a.x+DX8[k],a.y+DY8[k]); if(o>0&&o!=ti&&U[o].team==1) DamageUnit(o,dmg/2,w.dt,0,false,true); }
@@ -258,6 +275,7 @@ void DoAttack(int ai,int tx,int ty,int accBonus,bool forceCrit,float dmgMul,bool
       if(!isP&&ENEMIES[a.def].flags&EF_IGNITE) AddFire(ix,iy,0,3);
     } else {
       if(ti>=0) Pop(U[ti].x,U[ti].y,"miss",P::dim);
+      if(!w.melee) SFX_At(SFX_MISS,tx,ty);
       if(!w.melee){
         int ox=tx+rng.range(-1,1), oy=ty+rng.range(-1,1);
         int sx=ox-a.x, sy=oy-a.y; int ex=a.x+sx*3, ey=a.y+sy*3;
@@ -357,7 +375,7 @@ static bool AIStep(int i){
     int d=Dist(u.x,u.y,o.x,o.y); if(d>sight||!LOS(u.x,u.y,o.x,o.y)) continue;
     if(u.team==1&&!u.aware){
       if(j==0){ int chn = d<=2?100 : 70-pc.st[ST_STEALTH]*2-(MS.lights?0:25); if(!rng.chance(chn)) continue; }
-      u.aware=true; if(At(u.x,u.y).vis) Pop(u.x,u.y,"!",P::acc);
+      u.aware=true; if(At(u.x,u.y).vis){ Pop(u.x,u.y,"!",P::acc); SFX_At(SFX_ALERT,u.x,u.y); }
       for(size_t k=1;k<U.size();k++) if(U[k].alive&&U[k].team==1&&Dist(U[k].x,U[k].y,u.x,u.y)<=5){ U[k].aware=true; U[k].lkx=o.x; U[k].lky=o.y; }
     }
     int score=d; if(o.def==E_DECOY) score-=4;
@@ -453,7 +471,7 @@ void Reload(){
   Inst& wi=WeaponInst(); int need=w->mag-wi.mag; if(need<=0){ Log("Magazine already full.",P::dim); return; }
   if(pc.ammo<=0){ Log("Out of ammunition!",P::blood); return; }
   if(gs==GS_MISSION){ if(U[0].ap<2){ Log("Need 2 AP to reload.",P::acc); return; } U[0].ap-=2; }
-  int take=std::min(need,pc.ammo); wi.mag+=take; pc.ammo-=take; Log("Reloaded.",P::dim); busy=0.2f;
+  int take=std::min(need,pc.ammo); wi.mag+=take; pc.ammo-=take; Log("Reloaded.",P::dim); SFX_Play(SFX_RELOAD); busy=0.2f;
 }
 
 // ================================================================ items
@@ -506,7 +524,7 @@ void UseItemAt(int idx,int tx,int ty){
       if(Dist(p.x,p.y,tx,ty)>r||!LOS(p.x,p.y,tx,ty)){ Log("Out of throwing range.",P::acc); return; }
       int rb=pc.perk[P_GRENADIER]?1:0, mk=d.power;
       TRACERS.push_back({p.x*16+8.f,p.y*16+8.f,tx*16+8.f,ty*16+8.f,0.25f,P::ink});
-      Log("You throw the "+d.name+".",P::ink); spend();
+      Log("You throw the "+d.name+".",P::ink); SFX_Play(SFX_THROW); spend();
       switch(d.sub){
         case G_FRAG: Explode(tx,ty,1+rb,8+4*mk,DT_BLAST,false,0); break;
         case G_FIRE: AddFire(tx,ty,1+rb,3+mk); for(int j=-1-rb;j<=1+rb;j++) for(int i=-1-rb;i<=1+rb;i++){ int o=UnitAt(tx+i,ty+j); if(o>=0){ DamageUnit(o,4+mk,DT_FIRE,0); if(U[o].alive) U[o].burn=3; } } break;
@@ -623,6 +641,8 @@ bool UseSkill(int slot,int tx,int ty){
     default: ok=false;
   }
   if(!ok) return false;
+  { static const int SKS[SK_COUNT]={SFX_CLICK,SFX_DASH,SFX_DEPLOY,SFX_PUNCH,SFX_SMARTLINK,SFX_SMARTLINK,SFX_RIFLE,SFX_HACK,SFX_DEPLOY,SFX_PULSE,SFX_HEAL,SFX_OVERCLOCK,SFX_SPIT,SFX_PSI,SFX_CLOAK,SFX_PSI};
+    if(sk!=SK_FAN&&sk!=SK_AIMED) SFX_Play(SKS[sk]); }
   p.ap-=apc; pc.cd[slot]=std::max(1,s.cd-(pc.perk[P_COOLDOWN]?1:0));
   ComputeFOV(); busy=std::max(busy,0.2f);
   return true;
@@ -727,30 +747,30 @@ void DoAction(const Action& a){
       if(!w.melee&&!LOS(p.x,p.y,a.x,a.y)){ Log("No line of fire.",P::acc); return; }
       DoAttack(0,a.x,a.y); return; }
     case AK_SHOVE: { int o=UnitAt(a.x,a.y); if(o<=0) return; p.ap-=2; Shove(0,o,1+(pc.perk[P_KNOCKBACK]?1:0)); Alert(p.x,p.y,3); busy=0.15f; return; }
-    case AK_OPEN: c.t=T_DOOR_OPEN; p.ap-=1; break;
-    case AK_CLOSE: c.t=T_DOOR; p.ap-=1; break;
+    case AK_OPEN: c.t=T_DOOR_OPEN; p.ap-=1; SFX_At(SFX_DOOR,a.x,a.y); break;
+    case AK_CLOSE: c.t=T_DOOR; p.ap-=1; SFX_At(SFX_DOOR,a.x,a.y,1,0.85f); break;
     case AK_TALK: { int o=UnitAt(a.x,a.y); if(o>0) OpenSurvivorTalk(o); return; }
     case AK_WHISPER: if(c.t==T_DOOR_LOCKED) c.t=T_DOOR_OPEN; else c.ps=0; p.ap-=1; Log("The lock sighs open.",P::psi); break;
     case AK_HACK: {
-      p.ap-=2; bool ok=rng.chance(HackChance());
+      p.ap-=2; bool ok=rng.chance(HackChance()); SFX_Play(SFX_HACK); if(!ok) SFX_Play(SFX_DENIED,0.9f);
       if(c.p==PR_TERMINAL){ if(ok){ c.ps=1; OpenTerminal(a.x,a.y); } else { c.ps=3; Log("ACCESS DENIED. Alarm triggered!",P::blood); Alert(a.x,a.y,14); } }
       else if(c.p==PR_LOCKER){ if(ok){ c.ps=0; Log("Locker unlocked.",P::shock); } else { Log("Hack failed.",P::acc); Alert(a.x,a.y,5); } }
       else if(c.t==T_DOOR_LOCKED){ if(ok){ c.t=T_DOOR; Log("Lock bypassed.",P::shock); } else { Log("Hack failed. The lock buzzes angrily.",P::acc); Alert(a.x,a.y,6); } }
       break; }
-    case AK_FORCE: { p.ap-=3; bool ok=rng.chance(ForceChance()); Alert(a.x,a.y,9);
+    case AK_FORCE: { p.ap-=3; bool ok=rng.chance(ForceChance()); Alert(a.x,a.y,9); SFX_At(ok?SFX_KILL_MECH:SFX_HIT_METAL,a.x,a.y);
       if(ok){ if(c.t==T_DOOR_LOCKED) c.t=T_RUBBLE; else c.ps=0; Log("You wrench it open with a shriek of metal.",P::acc); SHAKE+=3; }
       else Log("It holds. Everyone heard that.",P::acc); break; }
     case AK_SEARCH: {
       p.ap-=a.ap;
       if((c.p==PR_CRATE||c.p==PR_LOCKER)&&c.ps!=2&&!(c.p==PR_CRATE&&c.ps==1)){ if(pc.perk[P_SCAVENGER]) LOOT[Idx(a.x,a.y)].push_back(RandomLoot(std::min(4,pc.sector+1),MS.faction)); c.ps = c.p==PR_LOCKER?2:1; }
-      OpenLoot(a.x,a.y); break; }
-    case AK_KICK: p.ap-=2; KickProp(a.x,a.y); Alert(p.x,p.y,4); break;
-    case AK_FLIP: p.ap-=2; c.ps=1; Log("You flip the table for cover.",P::dim); break;
-    case AK_USEMED: { p.ap-=2; c.ps=1; int h=HealAmt(p.maxhp/2); p.hp=std::min(p.maxhp,p.hp+h); p.bleed=p.poison=p.burn=0; pc.hp=p.hp; Pop(p.x,p.y,"+"+std::to_string(h),P::good); Log("The med station whirs and stitches you up.",P::good); break; }
+      SFX_At(SFX_LOOT,a.x,a.y); OpenLoot(a.x,a.y); break; }
+    case AK_KICK: p.ap-=2; SFX_At(SFX_BLUNT,a.x,a.y); KickProp(a.x,a.y); Alert(p.x,p.y,4); break;
+    case AK_FLIP: p.ap-=2; c.ps=1; SFX_At(SFX_BLUNT,a.x,a.y,1,0.8f); Log("You flip the table for cover.",P::dim); break;
+    case AK_USEMED: { p.ap-=2; c.ps=1; SFX_Play(SFX_HEAL); int h=HealAmt(p.maxhp/2); p.hp=std::min(p.maxhp,p.hp+h); p.bleed=p.poison=p.burn=0; pc.hp=p.hp; Pop(p.x,p.y,"+"+std::to_string(h),P::good); Log("The med station whirs and stitches you up.",P::good); break; }
     case AK_SHUTDOWN: { p.ap-=2; c.ps=9; MS.lights=false; Log("Generator offline. Darkness. Security turrets go dead.",P::dim);
       for(size_t i=1;i<U.size();i++) if(U[i].alive&&U[i].def==E_TURRET&&U[i].team==1) U[i].stun=999; break; }
     case AK_CYCLE: p.ap-=2; c.t=T_AIRLOCK_OPEN; StartBreach(a.x,a.y); break;
-    case AK_SMASHWIN: p.ap-=3; c.t=T_WINDOW_BROKEN; StartBreach(a.x,a.y); break;
+    case AK_SMASHWIN: p.ap-=3; SFX_At(SFX_GLASS,a.x,a.y); c.t=T_WINDOW_BROKEN; StartBreach(a.x,a.y); break;
     case AK_RUPTURE: p.ap-=2; c.ps=8; Log("You wrench the valve off. Gas hisses out.",P::toxic); AddGas(a.x,a.y,0,4); break;
     case AK_TAKECORE: p.ap-=1; c.p=0; MS.gotCore=true; Log("You secure the data core. Get to extraction!",P::gold); break;
     case AK_EXTRACT: MissionComplete(true); return;
@@ -840,6 +860,10 @@ bool UseCyber(int slot,int tx,int ty){
       DoAttack(0,tx,ty,30+10*pw,true,1,false); apc=0; break; }
     case CA_CLOAK: pc.buff[B_CLOAK]=1; pc.buffT[B_CLOAK]=1+(pw>=3); Recalc(); Log("Ghost weave: you fade from sight.",P::psi); break;
   }
+  { int sf=-1; switch(ab){ case CA_DASH: sf=SFX_DASH; break; case CA_LEAP: sf=SFX_LEAP; break; case CA_SPRINT: sf=SFX_SPRINT; break; case CA_PUNCH: sf=SFX_PUNCH; break;
+      case CA_GRAPPLE: sf=SFX_GRAPPLE; break; case CA_LASH: sf=SFX_LASH; break; case CA_CANNON: sf=SFX_CANNON; break; case CA_OVERCLOCK: sf=SFX_OVERCLOCK; break;
+      case CA_NANOHEAL: sf=SFX_NANOHEAL; break; case CA_PULSE: sf=SFX_PULSE; break; case CA_THERMAL: sf=SFX_THERMAL; break; case CA_SMARTLINK: sf=SFX_SMARTLINK; break; case CA_CLOAK: sf=SFX_CLOAK; break; }
+    if(sf>=0) SFX_Play(sf); }
   p.ap-=apc; if(p.ap<0) p.ap=0;
   const Inst& it=pc.eq[EQ_CARM+slot]; pc.ccd[slot]=std::max(1,ITEMS[it.id].dur);
   ComputeFOV(); return true;

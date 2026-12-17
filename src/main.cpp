@@ -49,8 +49,8 @@ static string SavePath(){
 #endif
 }
 static string SettingsPath(){ string p=SavePath(); size_t k=p.find_last_of("/\\"); return (k==string::npos?string(""):p.substr(0,k+1))+"settings.txt"; }
-static void SaveSettings(){ FILE* f=fopen(SettingsPath().c_str(),"w"); if(!f) return; fprintf(f,"view3d %d\n",R3D_On()?1:0); fclose(f); }
-static void LoadSettings(){ R3D_Set(true); FILE* f=fopen(SettingsPath().c_str(),"r"); if(!f) return; char k[32]; int v; while(fscanf(f,"%31s %d",k,&v)==2) if(string(k)=="view3d") R3D_Set(v!=0); fclose(f); }
+static void SaveSettings(){ FILE* f=fopen(SettingsPath().c_str(),"w"); if(!f) return; fprintf(f,"view3d %d\nmusic %d\nsfx %d\n",R3D_On()?1:0,(int)lroundf(MUS_Volume()*100),(int)lroundf(SFX_Volume()*100)); fclose(f); }
+static void LoadSettings(){ R3D_Set(true); FILE* f=fopen(SettingsPath().c_str(),"r"); if(!f) return; char k[32]; int v; while(fscanf(f,"%31s %d",k,&v)==2) { if(string(k)=="view3d") R3D_Set(v!=0); if(string(k)=="music") MUS_SetVolume(v/100.f); if(string(k)=="sfx") SFX_SetVolume(v/100.f); } fclose(f); }
 static bool SaveExists(){ std::ifstream f(SavePath()); return f.good(); }
 
 // ================================================================ sector
@@ -763,6 +763,28 @@ static Color Shade(float b){ Color tint{255,255,255,255};
 
 static int hx=-1, hy=-1;
 static vector<std::pair<int,int>> PV3; static vector<bool> PV3ok;
+// ---- adaptive music: pick the piece for what the player is doing right now
+static float combatHold=0;
+static void UpdateMusic(float dt){
+  int ctx=MU_MENU;
+  switch(gs){
+    case GS_SHIP: ctx=MU_SHIP; break;
+    case GS_STARMAP: case GS_EVENT: case GS_BRIEF: ctx=MU_MAP; break;
+    case GS_RESULT: case GS_VICTORY: ctx=MU_WIN; break;
+    case GS_GAMEOVER: ctx=MU_LOSE; break;
+    case GS_MISSION: {
+      bool fight=false, boss=false;
+      if(!U.empty()) for(size_t i=1;i<U.size();i++){ const Unit& u=U[i]; if(!u.alive||u.team!=1||!u.aware) continue;
+        if(u.def==E_DECOY||u.def==E_AUTOTURRET) continue;
+        bool near=Dist(u.x,u.y,U[0].x,U[0].y)<=12; if(At(u.x,u.y).vis||near){ fight=true; if(u.boss) boss=true; } }
+      if(fight) combatHold=7.f; else combatHold=std::max(0.f,combatHold-dt);
+      ctx= boss? MU_BOSS : (combatHold>0? MU_COMBAT : MU_EXPLORE);
+      if(MUS_Get()==MU_BOSS&&combatHold>0&&ctx==MU_COMBAT) ctx=MU_BOSS;
+      break; }
+    default: ctx=MU_MENU;
+  }
+  if(ctx!=MUS_Get()) MUS_Set(ctx);
+}
 static void MissionBanner(){
   string tb = phase==0? "TURN "+std::to_string(MS.turn)+"  -  YOUR MOVE" : "HOSTILE ACTIVITY";
   Tx(tb,8,6,phase==0?P::ink:P::blood);
@@ -1249,6 +1271,12 @@ static void OvPause(){
   if(gs==GS_MISSION){ if(Btn({236,186,168,22},"Quit to menu (lose mission)")){ ov=OV_NONE; gs=GS_MENU; U.clear(); } }
   else if(Btn({236,186,168,22},"Save & quit to menu")){ SaveGame(); ov=OV_NONE; gs=GS_MENU; }
   if(Btn({236,242,168,22},R3D_On()?"View: 3D  (F3)":"View: Pixel  (F3)")){ R3D_Set(!R3D_On()); SaveSettings(); }
+  { static const float LV[6]={0,.25f,.45f,.6f,.8f,1.f}; auto next=[&](float v){ for(int i=0;i<6;i++) if(LV[i]>v+0.01f) return LV[i]; return 0.f; };
+    string m="Music: "+std::to_string((int)lroundf(MUS_Volume()*100))+"%  (M)", f="Sound FX: "+std::to_string((int)lroundf(SFX_Volume()*100))+"%";
+    PanelR({220,300,200,54});
+    if(Btn({236,306,82,20},m.substr(0,m.find("  ")))){ MUS_SetVolume(next(MUS_Volume())); SaveSettings(); }
+    if(Btn({322,306,82,20},f)){ SFX_SetVolume(next(SFX_Volume())); SaveSettings(); }
+    TxC(string("Now playing: ")+MUS_Name(MUS_Get()),320,334,P::faint); }
   if(Btn({236,214,168,22},"Quit game")){ if(gs!=GS_MISSION) SaveGame(); CloseWindow(); exit(0); }
 }
 
@@ -1449,6 +1477,9 @@ static int LogicTest(){
 }
 int main(int argc,char** argv){
   for(int i=1;i<argc;i++) if(string(argv[i])=="--logictest") return LogicTest();
+  for(int i=1;i+1<argc;i++) if(string(argv[i])=="--musicdump"){ int bad=0; for(int c=0;c<MU_COUNT;c++){ float pk=0,rms=0; string path=string(argv[i+1])+"/mu_"+std::to_string(c)+".wav"; MUS_RenderWav(c,40.f,path.c_str(),&pk,&rms);
+      printf("%-20s peak %.2f rms %.3f\n",MUS_Name(c),pk,rms); if(pk<0.05f||rms<0.01f) bad++; }
+      bool sok=SFX_RenderWav((string(argv[i+1])+"/sfx_all.wav").c_str()); return (bad||!sok)?1:0; }
   for(int i=1;i+2<argc;i++) if(string(argv[i])=="--mapdump") return MapDump(atoi(argv[i+1]),atoi(argv[i+2]));
   for(int i=1;i<argc;i++) if(string(argv[i])=="--autotest"&&i+1<argc){ autotest=true; autodir=argv[i+1]; }
   // raylib segfaults if macOS gives us no display (screen asleep/locked): bail out cleanly instead
@@ -1456,6 +1487,7 @@ int main(int argc,char** argv){
   SetConfigFlags(FLAG_WINDOW_RESIZABLE|FLAG_VSYNC_HINT|(autotest?FLAG_WINDOW_HIDDEN:0));
   InitWindow(VW*2,VH*2,"VOIDHAUL");
   SetWindowMinSize(VW,VH); SetExitKey(KEY_NULL); SetTargetFPS(60);
+  if(!autotest) MUS_Init();
   BuildData(); BuildArt(); PXA_Build(); BuildPeople(); LoadSettings(); R3D_Init();
   target=LoadRenderTexture(VW,VH); SetTextureFilter(target.texture,TEXTURE_FILTER_POINT);
   for(auto& s:STARS){ s.x=(float)frng.range(0,VW); s.y=(float)frng.range(0,VH); s.s=(float)frng.range(4,60); s.b=(float)frng.range(60,230); }
@@ -1467,6 +1499,8 @@ int main(int argc,char** argv){
     LCLK=IsMouseButtonPressed(MOUSE_BUTTON_LEFT); RCLK=IsMouseButtonPressed(MOUSE_BUTTON_RIGHT); WHEEL=GetMouseWheelMove();
     if(IsKeyPressed(KEY_F11)||(IsKeyDown(KEY_LEFT_ALT)&&IsKeyPressed(KEY_ENTER))) ToggleBorderlessWindowed();
     UpdateFX(dt);
+    UpdateMusic(dt);
+    if(IsKeyPressed(KEY_M)&&ov!=OV_TERM){ static float lastVol=0.6f; if(MUS_Volume()>0){ lastVol=MUS_Volume(); MUS_SetVolume(0); } else MUS_SetVolume(lastVol); SaveSettings(); }
     if(gs==GS_MISSION){
       if(ov==OV_NONE&&(IsKeyPressed(KEY_F3)||IsKeyPressed(KEY_V))){ R3D_Set(!R3D_On()); SaveSettings(); }
       hx=hy=-1; if(MV.x>=0&&MV.x<VIEW_W&&MV.y>=0&&MV.y<VIEW_H){
@@ -1516,6 +1550,6 @@ int main(int argc,char** argv){
     EndDrawing();
     if(autotest) AutoStep();
   }
-  CloseWindow();
+  MUS_Shutdown(); CloseWindow();
   return 0;
 }

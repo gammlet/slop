@@ -274,6 +274,18 @@ void MissionComplete(bool success);
 // people.cpp
 void LookInfo(int id,int* map,Color* skin,Color* hair,Color* eye,Color* glow,Color* cloth,bool* mask);
 // render3d.cpp - low-poly 3D mission view
+// ---- audio (music.cpp): adaptive synth soundtrack + synthesised sound effects
+enum MusicCtx{MU_MENU,MU_SHIP,MU_MAP,MU_EXPLORE,MU_COMBAT,MU_BOSS,MU_WIN,MU_LOSE,MU_COUNT};
+enum SfxId{SFX_PISTOL,SFX_RIFLE,SFX_SHOTGUN,SFX_HEAVY,SFX_ENERGY,SFX_PSI,SFX_FLAME,SFX_SPIT,SFX_BLADE,SFX_CLAW,SFX_BLUNT,
+  SFX_HIT_FLESH,SFX_HIT_METAL,SFX_MISS,SFX_EXPLODE,SFX_KILL_ORG,SFX_KILL_MECH,SFX_HURT,SFX_RELOAD,SFX_EMPTY,SFX_DOOR,SFX_HACK,SFX_DENIED,
+  SFX_LOOT,SFX_HEAL,SFX_THROW,SFX_CLICK,SFX_SHOCK,SFX_FIRE,SFX_GLASS,SFX_BREACH,
+  SFX_DASH,SFX_LEAP,SFX_SPRINT,SFX_PUNCH,SFX_GRAPPLE,SFX_LASH,SFX_CANNON,SFX_OVERCLOCK,SFX_NANOHEAL,SFX_PULSE,SFX_THERMAL,SFX_SMARTLINK,SFX_CLOAK,
+  SFX_DEPLOY,SFX_ALERT,SFX_STEP,SFX_COUNT};
+void MUS_Init(); void MUS_Shutdown(); void MUS_Set(int ctx); int MUS_Get(); void MUS_SetVolume(float v); float MUS_Volume(); const char* MUS_Name(int ctx);
+bool MUS_RenderWav(int ctx,float seconds,const char* path,float* peak,float* rms);
+void SFX_Play(int id,float vol=1,float pan=0,float pitch=1,int count=1);
+void SFX_At(int id,int x,int y,int count=1,float pitch=1);   // positional, relative to the player
+void SFX_SetVolume(float v); float SFX_Volume(); bool SFX_RenderWav(const char* path);
 // high-res pixel world art (pixhd.cpp). Drawn inside a 2x zoomed Camera2D: world units are the
 // usual 16 per tile, but every tile is painted from 32x32 source pixels.
 void PXA_Build();

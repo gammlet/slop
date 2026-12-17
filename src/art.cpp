@@ -234,7 +234,7 @@ bool Btn(Rectangle r,const string& label,bool enabled,Color hl){
   DrawRectangleRec(r,h?P::panel2:P::panel); DrawRectangleLinesEx(r,1,h?hl:P::line);
   if(h) DrawRectangle((int)r.x,(int)r.y,2,(int)r.height,hl);
   TxC(label,r.x+r.width/2,r.y+(r.height-10)/2+1,enabled?(h?WHITE:P::ink):P::faint);
-  if(h&&LCLK){ EatClick(); return true; }
+  if(h&&LCLK){ EatClick(); SFX_Play(SFX_CLICK,0.6f); return true; }
   return false;
 }
 void Bar(float x,float y,float w,float h,float v,float mx,Color c){
