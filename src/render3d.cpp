@@ -10,7 +10,7 @@
 
 static bool on3d=false, ready=false;
 static Shader SH; static int locSun,locAmb,locN,locLP,locLC,locLR,locEmit,locCam,locSnap,locFog,locFogR;
-static RenderTexture2D RT{}; static int rtScale=0; constexpr int PS1_RES=2;
+static RenderTexture2D RT{}; static int rtScale=0; constexpr int PS1_RES=3;
 static Camera3D CAM{}; static float camYaw=0.6f, camYawT=0.6f, camDist=9.f, camPitch=0.92f; static Vector3 camTgt{0,0,0};
 static int PASS=0; enum{K_SOLID,K_EMIT,K_TRANS};
 static vector<float> UYAW, UWALK; static float DOORA[MW*MH];
@@ -20,31 +20,36 @@ bool R3D_On(){ return on3d; }
 void R3D_Set(bool v){ on3d=v; }
 
 static const char* VS=R"(#version 330
-in vec3 vertexPosition; in vec2 vertexTexCoord; in vec4 vertexColor;
+in vec3 vertexPosition; in vec2 vertexTexCoord; in vec3 vertexNormal; in vec4 vertexColor;
 uniform mat4 mvp; uniform vec2 snapRes;
-out vec3 fragPos; out vec4 fragColor;
-void main(){ fragPos=vertexPosition; fragColor=vertexColor; vec4 p=mvp*vec4(vertexPosition,1.0);
-  // PS1-style vertex snapping: positions land on a coarse screen grid, so geometry wobbles as the camera moves
-  if(p.w>0.0){ p.xy=floor(p.xy/p.w*snapRes+0.5)/snapRes*p.w; }
+out vec3 fragPos; out vec4 fragColor; out vec3 fragNrm;
+void main(){ fragPos=vertexPosition; fragColor=vertexColor; fragNrm=vertexNormal; vec4 p=mvp*vec4(vertexPosition,1.0);
+  // optional vertex snapping (snapRes.x<=0 disables it)
+  if(p.w>0.0&&snapRes.x>0.0){ p.xy=floor(p.xy/p.w*snapRes+0.5)/snapRes*p.w; }
   gl_Position=p; })";
 static const char* FS=R"(#version 330
-in vec3 fragPos; in vec4 fragColor;
+in vec3 fragPos; in vec4 fragColor; in vec3 fragNrm;
 uniform vec3 sunDir; uniform vec3 ambient; uniform int nLights;
 uniform vec3 lightPos[16]; uniform vec3 lightCol[16]; uniform float lightRad[16];
 uniform float emissive; uniform vec3 camPos; uniform vec3 fogCol; uniform vec2 fogRange;
 out vec4 finalColor;
 const float BAYER[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 void main(){
-  vec3 n=normalize(cross(dFdx(fragPos),dFdy(fragPos)));
-  if(dot(n,camPos-fragPos)<0.0) n=-n;
+  // smooth shading where the geometry supplies normals; faceted fallback where it doesn't
+  vec3 n; float ln=length(fragNrm);
+  if(ln>0.5) n=fragNrm/ln; else n=normalize(cross(dFdx(fragPos),dFdy(fragPos)));
+  vec3 V=normalize(camPos-fragPos);
+  if(dot(n,V)<0.0) n=-n;
   vec3 L=ambient+max(dot(n,-sunDir),0.0)*vec3(0.30,0.31,0.38)+max(n.y,0.0)*0.06;
   for(int i=0;i<16;i++){ if(i>=nLights) break; vec3 d=lightPos[i]-fragPos; float dist=length(d);
     float a=clamp(1.0-dist/lightRad[i],0.0,1.0); a*=a; L+=lightCol[i]*a*(0.25+0.75*max(dot(n,d/max(dist,0.001)),0.0)); }
   vec3 c=fragColor.rgb*(L+vec3(emissive));
+  vec3 H=normalize(V-sunDir); c+=vec3(0.10,0.11,0.13)*pow(max(dot(n,H),0.0),24.0)*(1.0-emissive);
+  c+=fragColor.rgb*0.10*pow(1.0-max(dot(n,V),0.0),3.0)*(1.0-emissive);
   float f=clamp((length(camPos-fragPos)-fogRange.x)/(fogRange.y-fogRange.x),0.0,0.8);
   c=mix(c,fogCol,f*(1.0-emissive*0.6));
   ivec2 q=ivec2(mod(gl_FragCoord.xy,4.0)); float b=BAYER[q.y*4+q.x]/16.0-0.47;
-  c=floor(clamp(c,0.0,1.0)*31.0+b+0.5)/31.0;
+  c=floor(clamp(c,0.0,1.0)*63.0+b+0.5)/63.0;
   finalColor=vec4(c,fragColor.a);
 })";
 
@@ -64,23 +69,76 @@ static Color Dk(Color c,float k){ return {(unsigned char)std::min(255.f,c.r*k),(
 static float flashK=0;
 static float curVis=1;
 static Color F(Color c){ if(flashK>0) c=Mx(c,WHITE,flashK); if(curVis<0.999f) c={(unsigned char)(c.r*curVis),(unsigned char)(c.g*curVis),(unsigned char)(c.b*curVis),c.a}; return c; }
-static void Box(float x,float y,float z,float w,float h,float l,Color c,int k=K_SOLID){ if(k!=PASS) return; DrawCube({x,y,z},w,h,l,F(c)); }
-static void Cyl(float x,float y,float z,float rt,float rb,float h,int sl,Color c,int k=K_SOLID){ if(k!=PASS) return; DrawCylinder({x,y,z},rt,rb,h,sl,F(c)); }
-static void Sph(float x,float y,float z,float r,int rings,int sl,Color c,int k=K_SOLID){ if(k!=PASS) return; DrawSphereEx({x,y,z},r,rings,sl,F(c)); }
-// Faceted frustum ("PS1 limb"): n-sided prism from y to y+h, elliptical cross sections (rx,rz) bottom -> top.
-// topDX/topDZ shear the top ring (bent limbs, forward-leaning heads). n=4 gives a box-ish block, n=5-6 reads as a limb.
+// ---- smooth / bevelled primitives. Every vertex carries a normal; rlNormal3f(0,0,0) means "faceted" to the shader.
+static inline void V3(float x,float y,float z){ rlVertex3f(x,y,z); }
+static inline void N3(float x,float y,float z){ rlNormal3f(x,y,z); }
+// bevelled box: 6 inset faces + 12 chamfer strips (averaged normals) + 8 corner triangles
+static void Box(float x,float y,float z,float w,float h,float l,Color c,int k=K_SOLID){
+  if(k!=PASS) return; Color cc=F(c);
+  float hx=w/2, hy=h/2, hz=l/2, m=std::min(w,std::min(h,l));
+  float bv= m<0.035f? 0.f : std::min(0.045f,m*0.16f);
+  if(bv<=0){ rlCheckRenderBatchLimit(36); rlBegin(RL_TRIANGLES); rlColor4ub(cc.r,cc.g,cc.b,cc.a);
+    auto q=[&](float nx,float ny,float nz,Vector3 a,Vector3 b2,Vector3 c2,Vector3 d){ N3(nx,ny,nz); V3(a.x,a.y,a.z); V3(b2.x,b2.y,b2.z); V3(c2.x,c2.y,c2.z); V3(a.x,a.y,a.z); V3(c2.x,c2.y,c2.z); V3(d.x,d.y,d.z); };
+    float x0=x-hx,x1=x+hx,y0=y-hy,y1=y+hy,z0=z-hz,z1=z+hz;
+    q(0,1,0,{x0,y1,z0},{x0,y1,z1},{x1,y1,z1},{x1,y1,z0}); q(0,-1,0,{x0,y0,z0},{x1,y0,z0},{x1,y0,z1},{x0,y0,z1});
+    q(1,0,0,{x1,y0,z0},{x1,y1,z0},{x1,y1,z1},{x1,y0,z1}); q(-1,0,0,{x0,y0,z0},{x0,y0,z1},{x0,y1,z1},{x0,y1,z0});
+    q(0,0,1,{x0,y0,z1},{x1,y0,z1},{x1,y1,z1},{x0,y1,z1}); q(0,0,-1,{x0,y0,z0},{x0,y1,z0},{x1,y1,z0},{x1,y0,z0});
+    rlEnd(); rlNormal3f(0,0,0); return; }
+  rlCheckRenderBatchLimit(26*6); rlBegin(RL_TRIANGLES); rlColor4ub(cc.r,cc.g,cc.b,cc.a);
+  // corner point for sign vector (sx,sy,sz) offset along axes where the flag says "inset"
+  auto P=[&](int sx,int sy,int sz,int ix,int iy,int iz)->Vector3{ return { x+sx*(hx-(ix?bv:0)), y+sy*(hy-(iy?bv:0)), z+sz*(hz-(iz?bv:0)) }; };
+  auto tri=[&](Vector3 a,Vector3 b2,Vector3 c2,float nx,float ny,float nz){ N3(nx,ny,nz); V3(a.x,a.y,a.z); V3(b2.x,b2.y,b2.z); V3(c2.x,c2.y,c2.z); };
+  auto quad=[&](Vector3 a,Vector3 b2,Vector3 c2,Vector3 d,float nx,float ny,float nz){ tri(a,b2,c2,nx,ny,nz); tri(a,c2,d,nx,ny,nz); };
+  // faces (axis a = 0 x,1 y,2 z ; sign sg)
+  for(int ax=0;ax<3;ax++) for(int sg=-1;sg<=1;sg+=2){
+    Vector3 v[4]; int i=0;
+    for(int u=-1;u<=1;u+=2) for(int w2=-1;w2<=1;w2+=2){ int sx,sy,sz; if(ax==0){ sx=sg; sy=u; sz=w2; } else if(ax==1){ sx=u; sy=sg; sz=w2; } else { sx=u; sy=w2; sz=sg; }
+      v[i++]=P(sx,sy,sz, ax!=0, ax!=1, ax!=2); }
+    float nx=ax==0?(float)sg:0, ny=ax==1?(float)sg:0, nz=ax==2?(float)sg:0;
+    quad(v[0],v[1],v[3],v[2],nx,ny,nz); }
+  // chamfer strips along the 12 edges
+  for(int ax=0;ax<3;ax++) for(int s1=-1;s1<=1;s1+=2) for(int s2=-1;s2<=1;s2+=2){
+    // edge runs along axis ax; the two other axes have signs s1,s2
+    int A=(ax+1)%3, B=(ax+2)%3; Vector3 v[4]; int i=0;
+    for(int e=-1;e<=1;e+=2){ int sg[3]; sg[ax]=e; sg[A]=s1; sg[B]=s2;
+      int inA[3]={1,1,1}; inA[A]=0; inA[ax]=1; inA[B]=1; // on face A: inset along ax and B
+      int inB[3]={1,1,1}; inB[B]=0; inB[ax]=1; inB[A]=1;
+      v[i++]=P(sg[0],sg[1],sg[2],inA[0],inA[1],inA[2]); v[i++]=P(sg[0],sg[1],sg[2],inB[0],inB[1],inB[2]); }
+    float n[3]={0,0,0}; n[A]=(float)s1; n[B]=(float)s2;
+    quad(v[0],v[1],v[3],v[2],n[0],n[1],n[2]); }
+  // corners
+  for(int sx=-1;sx<=1;sx+=2) for(int sy=-1;sy<=1;sy+=2) for(int sz=-1;sz<=1;sz+=2)
+    tri(P(sx,sy,sz,0,1,1),P(sx,sy,sz,1,0,1),P(sx,sy,sz,1,1,0),(float)sx,(float)sy,(float)sz);
+  rlEnd(); rlNormal3f(0,0,0);
+}
+// smooth frustum/cylinder ring mesh: n sides, elliptical sections bottom->top, optional shear; smooth side normals
 static void Frust(float x,float y,float z,float rxB,float rzB,float rxT,float rzT,float h,int n,Color c,int k=K_SOLID,float topDX=0,float topDZ=0){
-  if(k!=PASS) return; Color cc=F(c); n=std::max(3,std::min(12,n)); rlCheckRenderBatchLimit(n*12);
+  if(k!=PASS) return; Color cc=F(c);
+  bool boxy=n<=4; if(!boxy) n=std::min(28,n*2+2); n=std::max(3,n); rlCheckRenderBatchLimit(n*12);
   rlBegin(RL_TRIANGLES); rlColor4ub(cc.r,cc.g,cc.b,cc.a);
-  float a0=PI/n;
+  float a0=PI/n; float slope=( (rxB+rzB)-(rxT+rzT) )*0.5f/std::max(0.0001f,h);
   for(int i=0;i<n;i++){ float a=a0+i*2*PI/n, b=a0+(i+1)*2*PI/n;
-    float b0x=x+cosf(a)*rxB, b0z=z+sinf(a)*rzB, b1x=x+cosf(b)*rxB, b1z=z+sinf(b)*rzB;
-    float t0x=x+topDX+cosf(a)*rxT, t0z=z+topDZ+sinf(a)*rzT, t1x=x+topDX+cosf(b)*rxT, t1z=z+topDZ+sinf(b)*rzT;
-    rlVertex3f(b0x,y,b0z); rlVertex3f(t0x,y+h,t0z); rlVertex3f(t1x,y+h,t1z);
-    rlVertex3f(b0x,y,b0z); rlVertex3f(t1x,y+h,t1z); rlVertex3f(b1x,y,b1z);
-    rlVertex3f(x,y,z); rlVertex3f(b1x,y,b1z); rlVertex3f(b0x,y,b0z);
-    if(rxT>0.0001f||rzT>0.0001f){ rlVertex3f(x+topDX,y+h,z+topDZ); rlVertex3f(t0x,y+h,t0z); rlVertex3f(t1x,y+h,t1z); } }
-  rlEnd();
+    float ca=cosf(a),sa=sinf(a),cb=cosf(b),sb=sinf(b);
+    float b0x=x+ca*rxB, b0z=z+sa*rzB, b1x=x+cb*rxB, b1z=z+sb*rzB;
+    float t0x=x+topDX+ca*rxT, t0z=z+topDZ+sa*rzT, t1x=x+topDX+cb*rxT, t1z=z+topDZ+sb*rzT;
+    if(boxy){ float am=(a+b)/2; N3(cosf(am),slope,sinf(am)); V3(b0x,y,b0z); V3(t0x,y+h,t0z); V3(t1x,y+h,t1z); V3(b0x,y,b0z); V3(t1x,y+h,t1z); V3(b1x,y,b1z); }
+    else { N3(ca,slope,sa); V3(b0x,y,b0z); N3(ca,slope,sa); V3(t0x,y+h,t0z); N3(cb,slope,sb); V3(t1x,y+h,t1z);
+           N3(ca,slope,sa); V3(b0x,y,b0z); N3(cb,slope,sb); V3(t1x,y+h,t1z); N3(cb,slope,sb); V3(b1x,y,b1z); }
+    N3(0,-1,0); V3(x,y,z); V3(b1x,y,b1z); V3(b0x,y,b0z);
+    if(rxT>0.0001f||rzT>0.0001f){ N3(0,1,0); V3(x+topDX,y+h,z+topDZ); V3(t0x,y+h,t0z); V3(t1x,y+h,t1z); } }
+  rlEnd(); rlNormal3f(0,0,0);
+}
+static void Cyl(float x,float y,float z,float rt,float rb,float h,int sl,Color c,int k=K_SOLID){ if(k!=PASS) return; Frust(x,y,z,rb,rb,rt,rt,h,std::max(sl,5),c,k); }
+// UV sphere with smooth normals; ring/slice counts are raised so silhouettes read round
+static void Sph(float x,float y,float z,float r,int rings,int sl,Color c,int k=K_SOLID){
+  if(k!=PASS) return; Color cc=F(c); int R=std::min(16,std::max(6,rings*2)), S=std::min(24,std::max(10,sl*2));
+  rlCheckRenderBatchLimit(R*S*6); rlBegin(RL_TRIANGLES); rlColor4ub(cc.r,cc.g,cc.b,cc.a);
+  for(int i=0;i<R;i++){ float p0=PI*i/R-PI/2, p1=PI*(i+1)/R-PI/2;
+    for(int j=0;j<S;j++){ float t0=2*PI*j/S, t1=2*PI*(j+1)/S;
+      Vector3 a{cosf(p0)*cosf(t0),sinf(p0),cosf(p0)*sinf(t0)}, b2{cosf(p1)*cosf(t0),sinf(p1),cosf(p1)*sinf(t0)}, c2{cosf(p1)*cosf(t1),sinf(p1),cosf(p1)*sinf(t1)}, d{cosf(p0)*cosf(t1),sinf(p0),cosf(p0)*sinf(t1)};
+      auto v=[&](Vector3 q){ N3(q.x,q.y,q.z); V3(x+q.x*r,y+q.y*r,z+q.z*r); };
+      v(a); v(c2); v(b2); v(a); v(d); v(c2); } }
+  rlEnd(); rlNormal3f(0,0,0);
 }
 // limb hanging down from the current pivot: top radius at the pivot, bottom radius at the far end
 static void Limb(float len,float rTop,float rBot,int n,Color c,float bendZ=0,int k=K_SOLID){ Frust(0,-len,0,rBot,rBot*0.95f,rTop,rTop*0.95f,len,n,c,k,0,-bendZ); }
@@ -660,7 +718,7 @@ void R3D_RotateMove(int& dx,int& dy){
 void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,const vector<bool>& pathOk,bool tgtOn,int tgtRange,bool showHover){
   if(!ready) R3D_Init();
   float dt=GetFrameTime(); TT+=dt;
-  (void)scale; scale=PS1_RES; // fixed low internal resolution, point-upscaled: part of the PS1 look
+  scale=std::max(PS1_RES,std::min(4,scale)); // render near native resolution for clean edges
   if(rtScale!=scale){ if(rtScale) UnloadRenderTexture(RT); RT=LoadRenderTexture(VIEW_W*scale,VIEW_H*scale); SetTextureFilter(RT.texture,TEXTURE_FILTER_POINT); rtScale=scale; }
   if(UYAW.size()<U.size()){ UYAW.resize(U.size(),0); UWALK.resize(U.size(),0); }
   UpdateCamera3D(dt);
@@ -692,7 +750,7 @@ void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,c
   Vector3 sun{-0.35f,-1.f,-0.45f}; float sl=sqrtf(sun.x*sun.x+sun.y*sun.y+sun.z*sun.z); sun={sun.x/sl,sun.y/sl,sun.z/sl};
   const EnvLook& E=EL();
   Vector3 amb= MS.lights? E.amb : Vector3{E.amb.x*0.4f,E.amb.y*0.4f,E.amb.z*0.45f};
-  { Vector2 sr{(float)VIEW_W*0.5f,(float)VIEW_H*0.5f}; SetShaderValue(SH,locSnap,&sr,SHADER_UNIFORM_VEC2);
+  { Vector2 sr{0.f,0.f}; SetShaderValue(SH,locSnap,&sr,SHADER_UNIFORM_VEC2);
     Vector3 fc{E.fog.r/255.f,E.fog.g/255.f,E.fog.b/255.f}; SetShaderValue(SH,locFog,&fc,SHADER_UNIFORM_VEC3);
     Vector2 fr{E.fogNear+camDist-9,E.fogFar+camDist-9}; SetShaderValue(SH,locFogR,&fr,SHADER_UNIFORM_VEC2); }
   SetShaderValue(SH,locSun,&sun,SHADER_UNIFORM_VEC3); SetShaderValue(SH,locAmb,&amb,SHADER_UNIFORM_VEC3);
