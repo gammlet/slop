@@ -864,7 +864,7 @@ static void DrawMissionWorld(){
     const Cell& c=At(x,y); if(c.t==T_SPACE||!c.seen) continue;
     Color sh=shadeAt(x,y,c); float px=x*16-ox, py=y*16-oy; float b=sh.g/255.f;
     PXA_Tile(x,y,px,py,sh);
-    PXA_Deco(x,y,px,py,sh);
+    if(c.t!=T_WATER) PXA_Deco(x,y,px,py,sh);
     if(c.decal==1||c.decal==4){ uint32_t h=Hash(x,y*3); Color dc=c.decal==1?Color{(unsigned char)(110*b),(unsigned char)(12*b),(unsigned char)(10*b),255}:Color{(unsigned char)(60*b),(unsigned char)(100*b),(unsigned char)(20*b),255};
       for(int k=0;k<14;k++){ float ddx=(float)((h>>(k*3))%20)/2+3, ddy=(float)((h>>(k*2+5))%20)/2+3; DrawRectangleRec({px+ddx,py+ddy,0.5f+0.5f*(k%3==0)+0.5f*(k%4==1),0.5f+0.5f*(k%2)},dc); } }
     if(c.decal==2){ DrawCircle((int)px+8,(int)py+8,6.5f,ColorAlpha(BLACK,0.28f)); DrawCircle((int)px+8,(int)py+8,4,ColorAlpha(BLACK,0.25f)); }
@@ -1422,6 +1422,7 @@ static void AutoStep(){
     if(AF==614){ for(int i:LU) if(i<(int)U.size()) U[i].alive=false; LU.clear(); R3D_Zoom(9.f); } }
   if(AF==1460) R3D_Turn(1);
   if(AF==1500) Shot("07_mission_late.png");
+  if(AF==1503&&gs==GS_MISSION){ for(int j=1;j<=2;j++) for(int i=-1;i<=1;i++){ int x=U[0].x+i, y=U[0].y+j; if(InB(x,y)&&At(x,y).t==T_FLOOR&&!At(x,y).p&&UnitAt(x,y)<0){ At(x,y).t=T_WATER; At(x,y).deco=DC_CABLE; } } }
   for(int e=0;e<ENV_COUNT;e++){ if(AF==1504+e*6&&gs==GS_MISSION) MS.env=e; if(AF==1508+e*6&&gs==GS_MISSION) Shot("13_env_"+std::to_string(e)+".png"); }
   if(AF==1502) R3D_Turn(-1);
   if(AF==1540&&gs==GS_MISSION){ R3D_Set(false); for(int y=0;y<MH;y++) for(int x=0;x<MW;x++) if(Dist(x,y,U[0].x,U[0].y)<=16) At(x,y).seen=true; }

@@ -7,6 +7,7 @@
 // The scene is drawn in three passes: opaque, emissive (screens, eyes, fire) and translucent (gas, smoke, glass).
 #include "core.h"
 #include "rlgl.h"
+#include "raymath.h"
 
 static bool on3d=false, ready=false;
 static Shader SH; static int locSun,locAmb,locN,locLP,locLC,locLR,locEmit,locCam,locSnap,locFog,locFogR;
@@ -73,8 +74,10 @@ static Color F(Color c){ if(flashK>0) c=Mx(c,WHITE,flashK); if(curVis<0.999f) c=
 static inline void V3(float x,float y,float z){ rlVertex3f(x,y,z); }
 static inline void N3(float x,float y,float z){ rlNormal3f(x,y,z); }
 // bevelled box: 6 inset faces + 12 chamfer strips (averaged normals) + 8 corner triangles
+static int flatK=0; // per-tile counter of thin floor-level layers (reset in DrawTile)
+static inline float FlatLift(float y,float h){ if(h<=0.04f&&y>-0.03f&&y<0.06f){ float d=0.0016f*(float)std::min(flatK,24); flatK++; return d; } return 0.f; }
 static void Box(float x,float y,float z,float w,float h,float l,Color c,int k=K_SOLID){
-  if(k!=PASS) return; Color cc=F(c);
+  if(k!=PASS) return; if(h<=0.04f){ Vector3 o=Vector3Transform({x,y,z},rlGetMatrixTransform()); y+=FlatLift(o.y,h); } Color cc=F(c);
   float hx=w/2, hy=h/2, hz=l/2, m=std::min(w,std::min(h,l));
   float bv= m<0.035f? 0.f : std::min(0.045f,m*0.16f);
   if(bv<=0){ rlCheckRenderBatchLimit(36); rlBegin(RL_TRIANGLES); rlColor4ub(cc.r,cc.g,cc.b,cc.a);
@@ -113,7 +116,7 @@ static void Box(float x,float y,float z,float w,float h,float l,Color c,int k=K_
 }
 // smooth frustum/cylinder ring mesh: n sides, elliptical sections bottom->top, optional shear; smooth side normals
 static void Frust(float x,float y,float z,float rxB,float rzB,float rxT,float rzT,float h,int n,Color c,int k=K_SOLID,float topDX=0,float topDZ=0){
-  if(k!=PASS) return; Color cc=F(c);
+  if(k!=PASS) return; { float wy=y; if(h<=0.03f){ Vector3 o=Vector3Transform({x,y,z},rlGetMatrixTransform()); wy=o.y; } if(h<=0.03f&&wy>-0.03f&&wy<0.06f) y+=FlatLift(wy,h); } Color cc=F(c);
   bool boxy=n<=4; if(!boxy) n=std::min(28,n*2+2); n=std::max(3,n); rlCheckRenderBatchLimit(n*12);
   rlBegin(RL_TRIANGLES); rlColor4ub(cc.r,cc.g,cc.b,cc.a);
   float a0=PI/n; float slope=( (rxB+rzB)-(rxT+rzT) )*0.5f/std::max(0.0001f,h);
@@ -592,10 +595,11 @@ static void DrawPropBody(const Cell& c,int x,int y,float cx,float cz,bool near,u
 }
 
 static void DrawTile(int x,int y){
+  flatK=0;
   const Cell& c=At(x,y); float cx=x+0.5f, cz=y+0.5f; int t=c.t;
   bool cut=Cut(cx,cz); bool near=Near();
   if(t!=T_WALL&&t!=T_SPACE){
-    if(t==T_WATER){ Box(cx,-0.06f,cz,0.98f,0.1f,0.98f,{34,40,48,255}); float w=sinf(TT*2+x*0.7f+y)*0.012f; Box(cx,-0.03f+w,cz,0.98f,0.02f,0.98f,MS.env==ENV_CRYO?Color{150,210,240,190}:MS.env==ENV_BIO?Color{90,140,50,180}:Color{50,110,150,170},K_TRANS); }
+    if(t==T_WATER){ Box(cx,-0.16f,cz,0.98f,0.1f,0.98f,{34,40,48,255}); float w=sinf(TT*2+x*0.7f+y)*0.006f; Box(cx,-0.045f+w,cz,0.98f,0.004f,0.98f,MS.env==ENV_CRYO?Color{150,210,240,190}:MS.env==ENV_BIO?Color{90,140,50,180}:Color{50,110,150,170},K_TRANS); }
     else { DrawFloor(c,x,y);
       uint32_t fh=Hash(x*9+2,y*5+1);
       if(MS.env==ENV_FOUNDRY&&fh%9==0){ Push(cx,0.012f,cz,(float)(fh%180)); Box(0,0,0,0.7f,0.012f,0.04f,{255,(unsigned char)(120+(int)(40*sinf(TT*3+x))),30,255},K_EMIT); Pop(); }
@@ -605,7 +609,7 @@ static void DrawTile(int x,int y){
     if(t==T_EXTRACT){ Box(cx,0.01f,cz,0.7f,0.02f,0.7f,{60,220,120,255},K_EMIT); Push(cx,0.25f+sinf(TT*2)*0.05f,cz,TT*60); Box(0,0,0,0.5f,0.02f,0.04f,{90,255,150,255},K_EMIT); Box(0,0,0,0.04f,0.02f,0.5f,{90,255,150,255},K_EMIT); Pop();
       for(int i=0;i<4;i++){ Push(cx,0,cz,i*90.f); Box(0,0.02f,0.42f,0.5f,0.04f,0.08f,{30,30,30,255}); for(int s=0;s<3;s++) Box(-0.16f+s*0.16f,0.042f,0.42f,0.08f,0.005f,0.08f,{220,180,40,255}); Pop(); } }
     if(t==T_RUBBLE){ for(int i=0;i<4;i++) Box(x+0.2f+Hf(x+i,y)*0.6f,0.06f,y+0.2f+Hf(x,y+i)*0.6f,0.12f+Hf(i,x)*0.1f,0.1f,0.14f,{80,76,70,255}); }
-    if(c.deco&&(near||c.deco==DC_RUG||c.deco==DC_HAZARD||c.deco==DC_LIGHTSTRIP)) DrawDeco(c,x,y);
+    if(t!=T_WATER&&c.deco&&(near||c.deco==DC_RUG||c.deco==DC_HAZARD||c.deco==DC_LIGHTSTRIP)) DrawDeco(c,x,y);
   }
   // decals sit clearly above the floor top (y=0): vertex snapping makes near-coplanar faces z-fight
   if(c.decal==1||c.decal==4){ Color dc= c.decal==1? Color{100,14,12,255}:Color{70,110,30,255}; for(int k=0;k<5;k++) Box(x+0.2f+Hf(x*3+k,y)*0.6f,0.018f,y+0.2f+Hf(x,y*3+k)*0.6f,0.08f+Hf(k,x)*0.12f,0.012f,0.08f+Hf(y,k)*0.12f,dc); }
@@ -667,17 +671,17 @@ static void DrawHazards(int x,int y){
 #include "chars3d.inc"
 
 // ---------------------------------------------------------------- environment particles
-static float Wrap(float v,float lo,float size){ return lo+fmodf(fmodf(v-lo,size)+size,size); }
+static float WrapF(float v,float lo,float size){ return lo+fmodf(fmodf(v-lo,size)+size,size); }
 static void EnvParticles(int px,int py,float R){
   int env=MS.env; int N= env==ENV_HULL?50: env==ENV_SCRAP?60: 140; const float S=26;
   for(int i=0;i<N;i++){ uint32_t h=Hash(i*31+env*977,i*7+11); float h1=(h%1000)/1000.f, h2=((h>>10)%1000)/1000.f, h3=((h>>20)%1000)/1000.f;
     float x,y,z; Color c; float sz=0.035f; int kind=K_EMIT;
     switch(env){
-      case ENV_CRYO: x=Wrap(h1*S+sinf(TT*0.7f+i)*0.3f+TT*0.25f,camTgt.x-S/2,S); z=Wrap(h2*S+TT*0.1f,camTgt.z-S/2,S); y=2.6f-fmodf(h3*2.6f+TT*(0.35f+h3*0.2f),2.6f); c={230,240,255,220}; sz=0.04f; kind=K_TRANS; break;
-      case ENV_BIO: x=Wrap(h1*S+sinf(TT*0.4f+i)*0.4f,camTgt.x-S/2,S); z=Wrap(h2*S+cosf(TT*0.3f+i)*0.4f,camTgt.z-S/2,S); y=0.3f+h3*1.6f+sinf(TT*0.8f+i)*0.15f; c={160,255,80,255}; sz=0.03f; break;
-      case ENV_FOUNDRY: x=Wrap(h1*S+sinf(TT*2+i)*0.15f,camTgt.x-S/2,S); z=Wrap(h2*S,camTgt.z-S/2,S); y=fmodf(h3*2.4f+TT*(0.4f+h3*0.4f),2.4f); c={255,(unsigned char)(120+h%80),40,255}; sz=0.03f; break;
-      case ENV_REACTOR: x=Wrap(h1*S,camTgt.x-S/2,S); z=Wrap(h2*S,camTgt.z-S/2,S); y=fmodf(h3*1.8f+TT*0.5f,1.8f); c={200,200,210,(unsigned char)(90*(1-y/1.8f))}; sz=0.12f+y*0.12f; kind=K_TRANS; break;
-      default: x=Wrap(h1*S+sinf(TT*0.2f+i)*0.5f,camTgt.x-S/2,S); z=Wrap(h2*S+cosf(TT*0.17f+i)*0.5f,camTgt.z-S/2,S); y=0.3f+h3*1.4f; c={200,190,170,140}; sz=0.025f; kind=K_TRANS; break;
+      case ENV_CRYO: x=WrapF(h1*S+sinf(TT*0.7f+i)*0.3f+TT*0.25f,camTgt.x-S/2,S); z=WrapF(h2*S+TT*0.1f,camTgt.z-S/2,S); y=2.6f-fmodf(h3*2.6f+TT*(0.35f+h3*0.2f),2.6f); c={230,240,255,220}; sz=0.04f; kind=K_TRANS; break;
+      case ENV_BIO: x=WrapF(h1*S+sinf(TT*0.4f+i)*0.4f,camTgt.x-S/2,S); z=WrapF(h2*S+cosf(TT*0.3f+i)*0.4f,camTgt.z-S/2,S); y=0.3f+h3*1.6f+sinf(TT*0.8f+i)*0.15f; c={160,255,80,255}; sz=0.03f; break;
+      case ENV_FOUNDRY: x=WrapF(h1*S+sinf(TT*2+i)*0.15f,camTgt.x-S/2,S); z=WrapF(h2*S,camTgt.z-S/2,S); y=fmodf(h3*2.4f+TT*(0.4f+h3*0.4f),2.4f); c={255,(unsigned char)(120+h%80),40,255}; sz=0.03f; break;
+      case ENV_REACTOR: x=WrapF(h1*S,camTgt.x-S/2,S); z=WrapF(h2*S,camTgt.z-S/2,S); y=fmodf(h3*1.8f+TT*0.5f,1.8f); c={200,200,210,(unsigned char)(90*(1-y/1.8f))}; sz=0.12f+y*0.12f; kind=K_TRANS; break;
+      default: x=WrapF(h1*S+sinf(TT*0.2f+i)*0.5f,camTgt.x-S/2,S); z=WrapF(h2*S+cosf(TT*0.17f+i)*0.5f,camTgt.z-S/2,S); y=0.3f+h3*1.4f; c={200,190,170,140}; sz=0.025f; kind=K_TRANS; break;
     }
     if(kind!=PASS) continue; int tx=(int)floorf(x), tz=(int)floorf(z); if(!InB(tx,tz)) continue; const Cell& cl=At(tx,tz); if(!cl.seen||Opaque(tx,tz)) continue;
     curVis= cl.vis?1.f:0.3f; Box(x,y,z,sz,sz,sz,c,kind);
@@ -745,6 +749,7 @@ void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,c
   { const EnvLook& E0=EL(); DrawRectangleGradientV(0,0,VIEW_W*scale,VIEW_H*scale,{(unsigned char)(E0.fog.r/2),(unsigned char)(E0.fog.g/2),(unsigned char)(E0.fog.b/2),255},{2,3,6,255}); }
   { int W=VIEW_W*scale, H=VIEW_H*scale; for(int i=0;i<260;i++){ uint32_t h=Hash(i*7+1,i*13+5); float sx=fmodf((h%4000)/4000.f*W*2+camYaw*W*0.3f,(float)W*2)-W*0.5f, sy=fmodf(((h>>12)%3000)/3000.f*H*1.5f+camPitch*H*0.4f,(float)H*1.5f)-H*0.25f;
       unsigned char b=(unsigned char)(70+h%150*(0.7f+0.3f*sinf(TT*1.3f+i))); DrawRectangle((int)sx,(int)sy,scale>2?2:1,scale>2?2:1,{b,b,(unsigned char)std::min(255,b+30),255}); } }
+  rlSetClipPlanes(0.5,90.0); // default near plane (0.01) wastes almost all depth precision
   BeginMode3D(CAM);
   BeginShaderMode(SH); rlDisableBackfaceCulling();
   Vector3 sun{-0.35f,-1.f,-0.45f}; float sl=sqrtf(sun.x*sun.x+sun.y*sun.y+sun.z*sun.z); sun={sun.x/sl,sun.y/sl,sun.z/sl};
@@ -830,7 +835,7 @@ void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,c
   }
   rlDrawRenderBatchActive(); rlEnableBackfaceCulling();
   EndShaderMode();
-  EndMode3D();
+  EndMode3D(); rlSetClipPlanes(RL_CULL_DISTANCE_NEAR,RL_CULL_DISTANCE_FAR);
   EndTextureMode();
 }
 

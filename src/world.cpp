@@ -287,7 +287,7 @@ void GenMission(uint32_t seed,int nodeType,int depth,int faction,bool boss){
       const RoomR& rr=RR[i];
       auto openCell=[&](int& ox,int& oy){ for(int t=0;t<30;t++){ int x=rng.range(rr.x,rr.x+rr.w-1), y=rng.range(rr.y,rr.y+rr.h-1); if(At(x,y).t==T_FLOOR&&!At(x,y).p&&!(x==ex&&y==ey)){ ox=x; oy=y; return true; } } return false; };
       switch(MS.env){
-        case ENV_CRYO: for(int k=rng.range(0,2);k<3;k++){ int x,y; if(openCell(x,y)){ At(x,y).t=T_WATER; for(int d=0;d<4;d++){ int nx=x+DX8[d],ny=y+DY8[d]; if(InB(nx,ny)&&At(nx,ny).t==T_FLOOR&&!At(nx,ny).p&&rng.chance(55)) At(nx,ny).t=T_WATER; } } } break;
+        case ENV_CRYO: for(int k=rng.range(0,2);k<3;k++){ int x,y; if(openCell(x,y)){ At(x,y).t=T_WATER; At(x,y).deco=0; for(int d=0;d<4;d++){ int nx=x+DX8[d],ny=y+DY8[d]; if(InB(nx,ny)&&At(nx,ny).t==T_FLOOR&&!At(nx,ny).p&&rng.chance(55)){ At(nx,ny).t=T_WATER; At(nx,ny).deco=0; } } } } break;
         case ENV_BIO: if(rng.chance(50)) tryProp((int)i,PR_GAS,true,0); for(int k=0;k<4;k++){ int x,y; if(openCell(x,y)) At(x,y).decal=4; } if(rng.chance(35)) tryProp((int)i,PR_CORPSE,false,0); break;
         case ENV_FOUNDRY: if(rng.chance(60)) tryProp((int)i,PR_BARREL,false,0); if(rng.chance(50)) tryProp((int)i,PR_PIPE,true,0); for(int k=0;k<3;k++){ int x,y; if(openCell(x,y)) At(x,y).decal=2; } break;
         case ENV_SCRAP: if(rng.chance(70)) tryProp((int)i,PR_COVER,false,0); if(rng.chance(50)) tryProp((int)i,PR_COVER,false,0);
@@ -401,7 +401,7 @@ void HitProp(int x,int y,int dmg,int dt,int src){
       break;
     case PR_PIPE: if(c.ps==0||c.ps==255){ if(c.ps==0){ c.ps=8; Log("The pipe bursts. Gas is leaking!",P::toxic); AddGas(x,y,0,4); } } break;
     case PR_TANK: if(dmg>=5){ SFX_At(SFX_GLASS,x,y); c.p=0; c.decal=2; Log("A specimen tank shatters!",P::shock); Burst(x*16+8.f,y*16+8.f,12,{140,220,210,255},90);
-        for(int k=-1;k<=1;k++) for(int j=-1;j<=1;j++){ int nx=x+j,ny=y+k; if(InB(nx,ny)&&At(nx,ny).t==T_FLOOR&&!At(nx,ny).p&&rng.chance(70)) At(nx,ny).t=T_WATER; }
+        for(int k=-1;k<=1;k++) for(int j=-1;j<=1;j++){ int nx=x+j,ny=y+k; if(InB(nx,ny)&&At(nx,ny).t==T_FLOOR&&!At(nx,ny).p&&rng.chance(70)){ At(nx,ny).t=T_WATER; At(nx,ny).deco=0; } }
         if(MS.env==ENV_BIO||MS.faction==F_MURMUR) AddGas(x,y,1,5); } break;
     case PR_CONSOLE: case PR_MACHINE: if(c.ps!=3){ SFX_At(SFX_SHOCK,x,y); c.ps=3; Burst(x*16+8.f,y*16+8.f,8,P::shock,90); if(c.p==PR_MACHINE&&(dt==DT_BLAST||dmg>=14)){ c.p=0; c.decal=2; Explode(x,y,1,8,DT_SHOCK,true,src); } } break;
     case PR_BUNK: case PR_SHELF: case PR_BENCH: case PR_PLANTER:
