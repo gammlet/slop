@@ -17,7 +17,7 @@ bool Opaque(int x,int y){
   switch(c.t){ case T_WALL: case T_DOOR: case T_DOOR_LOCKED: case T_VENT: case T_AIRLOCK: case T_SHUTTER: return true; default: break; }
   return c.smoke>=2;
 }
-bool PropBlocks(int p){ return p==PR_CRATE||p==PR_BARREL||p==PR_GAS||p==PR_TERMINAL||p==PR_GENERATOR||p==PR_LOCKER||p==PR_MEDST||p==PR_PIPE||p==PR_TABLE||p==PR_COVER; }
+bool PropBlocks(int p){ return (p>=PR_BUNK&&p<=PR_BENCH)||p==PR_CRATE||p==PR_BARREL||p==PR_GAS||p==PR_TERMINAL||p==PR_GENERATOR||p==PR_LOCKER||p==PR_MEDST||p==PR_PIPE||p==PR_TABLE||p==PR_COVER; }
 
 static bool CanOpen(const Unit* u){ if(!u) return true; if(u->def<0) return true; return !(ENEMIES[u->def].flags&(EF_NODOOR|EF_STATIC)); }
 static bool CanVent(const Unit* u){ if(!u) return false; if(u->def<0) return pc.perk[P_VENTCRAWL]; return u->def==E_STALKER; }
@@ -211,10 +211,69 @@ void GenMission(uint32_t seed,int nodeType,int depth,int faction,bool boss){
   // environment: picked per mission, weighted by who lives here
   { static const int EW[3][3]={{ENV_HULL,ENV_BIO,ENV_CRYO},{ENV_SCRAP,ENV_HULL,ENV_REACTOR},{ENV_FOUNDRY,ENV_REACTOR,ENV_CRYO}};
     MS.env=EW[std::max(0,std::min(2,faction))][rng.range(0,2)]; }
+  // ---- room themes: every room gets a purpose, its own furniture layout and floor dressing
+  vector<uint8_t> theme(RR.size(),RT_HALL);
+  { vector<int> big={RT_CARGO,RT_ENGINE,RT_MESS,RT_HYDRO,RT_LAB}, small={RT_QUARTERS,RT_MEDBAY,RT_LAB,RT_ARMORY,RT_QUARTERS,RT_BRIDGE,RT_MESS,RT_HALL};
+    if(faction==F_MURMUR){ big.push_back(RT_HYDRO); small.push_back(RT_LAB); small.push_back(RT_MEDBAY); }
+    if(faction==F_REAVER){ big.push_back(RT_CARGO); small.push_back(RT_ARMORY); small.push_back(RT_QUARTERS); }
+    if(faction==F_MACHINE){ big.push_back(RT_ENGINE); small.push_back(RT_BRIDGE); small.push_back(RT_LAB); }
+    for(int i=(int)big.size()-1;i>0;i--) std::swap(big[i],big[rng.range(0,i)]);
+    for(int i=(int)small.size()-1;i>0;i--) std::swap(small[i],small[rng.range(0,i)]);
+    size_t bi=0, si=0;
+    for(size_t i=0;i<RR.size();i++){ if((int)i==entry){ theme[i]=RT_CARGO; continue; }
+      int area=RR[i].w*RR[i].h; if(rng.chance(12)){ theme[i]=RT_HALL; continue; }
+      theme[i]=(uint8_t)(area>=40? big[bi++%big.size()] : small[si++%small.size()]); }
+    if(objR!=entry&&rng.chance(60)) theme[objR]=RT_BRIDGE; }
+  for(int y=0;y<MH;y++) for(int x=0;x<MW;x++){ Cell& c=At(x,y); if(c.room>=0&&c.room<(int)RR.size()) c.rt=theme[c.room]; }
+  for(int y=0;y<MH;y++) for(int x=0;x<MW;x++){ Cell& c=At(x,y); if(c.t==T_FLOOR||c.t==T_WATER||c.t==T_GRATE||c.t==T_EXTRACT) continue;
+    for(int k=0;k<8;k++){ int nx=x+DX8[k],ny=y+DY8[k]; if(InB(nx,ny)&&At(nx,ny).room>=0&&(At(nx,ny).t==T_FLOOR||At(nx,ny).t==T_WATER)){ c.rt=At(nx,ny).rt; break; } } }
+  auto freeFloor=[&](int x,int y){ if(!InB(x,y)) return false; const Cell& c=At(x,y); if(c.t!=T_FLOOR||c.p||(x==ex&&y==ey)) return false;
+    for(int k=0;k<8;k++){ int t2=At(x+DX8[k],y+DY8[k]).t; if(t2==T_DOOR||t2==T_DOOR_LOCKED||t2==T_DOOR_OPEN||t2==T_GRATE||t2==T_EXTRACT||t2==T_AIRLOCK) return false; } return true; };
+  auto putAt=[&](int x,int y,int prop,int ps)->int{ if(!freeFloor(x,y)) return -1; Cell& c=At(x,y); c.p=(uint8_t)prop; c.ps=(uint8_t)ps;
+    if(PropBlocks(prop)){ int n=ReachCount(ex,ey); if(n<base-1){ c.p=0; c.ps=0; return -1; } base=n; } return Idx(x,y); };
+  auto wallSide=[&](int x,int y)->int{ for(int k=0;k<4;k++) if(IsT(x+DX8[k],y+DY8[k],T_WALL)) return k; return -1; };
+  auto deco=[&](int x,int y,int d){ if(InB(x,y)&&(At(x,y).t==T_FLOOR||At(x,y).t==T_GRATE)&&!At(x,y).deco) At(x,y).deco=(uint8_t)d; };
+  auto stash=[&](int id,int n){ if(id<0) return; for(int k=0;k<n;k++) LOOT[id].push_back(RandomLoot(maxTier,faction)); };
+  for(size_t i=0;i<RR.size();i++){
+    const RoomR& r=RR[i]; int x0=r.x,y0=r.y,x1=r.x+r.w-1,y1=r.y+r.h-1, cx=r.cx(), cy=r.cy();
+    switch(theme[i]){
+      case RT_QUARTERS: { bool top=rng.chance(50); int wy=top?y0:y1; for(int x=x0;x<=x1;x+=2) if(rng.chance(85)){ int id=putAt(x,wy,PR_BUNK,0); if(id>=0&&rng.chance(30)) stash(id,1); }
+        if(r.h>=5&&rng.chance(60)){ int wy2=top?y1:y0; for(int x=x0+1;x<=x1;x+=3) putAt(x,wy2,PR_BUNK,0); }
+        for(int y=cy-1;y<=cy;y++) for(int x=cx-1;x<=cx+1;x++) deco(x,y,DC_RUG);
+        if(rng.chance(70)) deco(rng.range(x0,x1),rng.range(y0,y1),DC_PAPERS); if(rng.chance(60)) deco(cx+2,cy,DC_SEAT); break; }
+      case RT_MESS: { for(int t=0;t<2;t++){ int tx=t==0?cx-1:cx+2, ty=cy; if(putAt(tx,ty,PR_TABLE,0)>=0){ deco(tx,ty-1,DC_SEAT); deco(tx,ty+1,DC_SEAT); deco(tx-1,ty,DC_SEAT); } }
+        for(int x=x0;x<=std::min(x1,x0+3);x++) putAt(x,y0,PR_BENCH,0); for(int k=0;k<3;k++) deco(rng.range(x0,x1),rng.range(y0,y1),DC_PAPERS); break; }
+      case RT_CARGO: { for(int x=x0+1;x<=x1-1;x+=3) for(int y=y0+1;y<=y1-1;y++) if(rng.chance(80)){ int id=putAt(x,y,PR_SHELF,0); if(id>=0&&rng.chance(18)) stash(id,1); }
+        for(int x=x0;x<=x1;x++){ deco(x,y0,DC_HAZARD); } for(int k=0;k<2;k++) deco(rng.range(x0,x1),y1,DC_ARROW);
+        for(int k=0;k<rng.range(1,3);k++){ int id=putAt(rng.range(x0,x1),rng.range(y0,y1),PR_CRATE,0); stash(id,1); } break; }
+      case RT_MEDBAY: { bool left=rng.chance(50); int wx=left?x0:x1; for(int y=y0;y<=y1;y+=2) putAt(wx,y,PR_BUNK,1);
+        if(rng.chance(80)) putAt(left?x1:x0,y0,PR_MEDST,0); if(rng.chance(50)) putAt(left?x1:x0,y1,PR_TANK,0);
+        deco(cx,cy,DC_DRAIN); for(int x=x0+1;x<x1;x++) deco(x,cy,DC_LIGHTSTRIP); break; }
+      case RT_LAB: { for(int x=x0;x<=x1;x+=2) if(rng.chance(70)) putAt(x,y0,PR_TANK,0);
+        for(int x=cx-1;x<=cx+1;x++){ int id=putAt(x,cy+1,PR_BENCH,0); if(id>=0&&rng.chance(25)) stash(id,1); }
+        if(rng.chance(70)) putAt(x1,cy,PR_CONSOLE,0); for(int k=0;k<4;k++) deco(rng.range(x0,x1),rng.range(y0,y1),DC_CABLE); deco(cx,y1,DC_DRAIN); break; }
+      case RT_ENGINE: { int n=r.w>=10?2:1; for(int k=0;k<n;k++){ int mx=n==1?cx:(k?cx+2:cx-2); if(putAt(mx,cy,PR_MACHINE,0)>=0){ for(int j=-1;j<=1;j++){ deco(mx+j,cy-1,DC_HAZARD); deco(mx+j,cy+1,DC_HAZARD); } deco(mx-1,cy,DC_HAZARD); deco(mx+1,cy,DC_HAZARD); } }
+        for(int x=x0;x<=x1;x+=3) if(rng.chance(60)) putAt(x,y0,PR_PIPE,0); for(int k=0;k<5;k++) deco(rng.range(x0,x1),rng.range(y0,y1),rng.chance(50)?DC_CABLE:DC_GRILLE);
+        for(int k=0;k<2;k++) deco(rng.range(x0,x1),rng.range(y0,y1),DC_OIL); if(rng.chance(50)) putAt(x1,y1,PR_CONSOLE,0); break; }
+      case RT_BRIDGE: { for(int x=x0;x<=x1;x++) if(x!=cx||rng.chance(40)) { if(putAt(x,y0,PR_CONSOLE,0)>=0&&y0+1<=y1&&rng.chance(60)) deco(x,y0+1,DC_SEAT); }
+        for(int x=x0;x<=x1;x++) deco(x,y1,DC_LIGHTSTRIP); for(int y=cy-1;y<=cy+1;y++) for(int x=cx-1;x<=cx+1;x++) deco(x,y,DC_RUG); break; }
+      case RT_ARMORY: { for(int x=x0;x<=x1;x+=2){ int id=putAt(x,y0,rng.chance(50)?PR_SHELF:PR_LOCKER,rng.chance(40)?1:0); if(id>=0&&rng.chance(45)) stash(id,1); }
+        { int id=putAt(cx,cy,PR_BENCH,0); if(id>=0&&rng.chance(50)) stash(id,1); } for(int x=x0;x<=x1;x++) deco(x,y1,DC_HAZARD); break; }
+      case RT_HYDRO: { for(int y=y0+1;y<=y1-1;y+=2) for(int x=x0+1;x<=x1-1;x++) if(rng.chance(80)) putAt(x,y,PR_PLANTER,0);
+        for(int k=0;k<3;k++) deco(rng.range(x0,x1),rng.range(y0,y1),DC_DRAIN); break; }
+      default: { if(rng.chance(50)) putAt(rng.range(x0,x1),rng.range(y0,y1),PR_COVER,0); for(int k=0;k<3;k++) deco(rng.range(x0,x1),rng.range(y0,y1),rng.chance(50)?DC_CRACKS:DC_CABLE); break; }
+    }
+    (void)wallSide;
+    if(MS.env==ENV_BIO||faction==F_MURMUR) for(int k=0;k<2;k++) if(rng.chance(40)) deco(rng.range(x0,x1),rng.range(y0,y1),DC_BONES);
+    if(rng.chance(35)) deco(rng.range(x0,x1),rng.range(y0,y1),DC_OIL);
+  }
+  // corridor dressing
+  for(int y=0;y<MH;y++) for(int x=0;x<MW;x++){ Cell& c=At(x,y); if(c.t!=T_GRATE) continue; uint32_t h=Hash(x*31+seed,y*17);
+    if(h%11==0) c.deco=DC_LIGHTSTRIP; else if(h%13==0) c.deco=DC_CABLE; else if(h%17==0) c.deco=DC_ARROW; else if(h%23==0) c.deco=DC_CRACKS; }
   int genRoom=-1; for(int t=0;t<20;t++){ int r=rng.range(0,(int)RR.size()-1); if(r!=entry){ genRoom=r; break; } }
   for(size_t i=0;i<RR.size();i++){
     const RoomR& r=RR[i]; int area=r.w*r.h;
-    int crates=rng.range(0,std::max(1,area/18));
+    int crates=rng.range(0,std::max(1,area/(theme[i]==RT_HALL?18:36)));
     for(int c=0;c<crates;c++){ int id=tryProp((int)i,PR_CRATE,rng.chance(60),0); if(id>=0){ int n=rng.range(1,2); for(int k=0;k<n;k++) LOOT[id].push_back(RandomLoot(maxTier,faction)); } }
     if((int)i!=entry){
       if(rng.chance(55)) tryProp((int)i,PR_BARREL,false,0);
@@ -327,7 +386,7 @@ void StartBreach(int x,int y){
   BREACHES.push_back({x,y,5}); Log("HULL BREACH! Explosive decompression!",P::blood); SHAKE+=10;
 }
 
-bool IsElectronic(int x,int y){ int p=At(x,y).p; return p==PR_TERMINAL||p==PR_GENERATOR||p==PR_MEDST||p==PR_BARREL; }
+bool IsElectronic(int x,int y){ int p=At(x,y).p; return p==PR_CONSOLE||p==PR_MACHINE||p==PR_TERMINAL||p==PR_GENERATOR||p==PR_MEDST||p==PR_BARREL; }
 
 void HitProp(int x,int y,int dmg,int dt,int src){
   Cell& c=At(x,y);
@@ -338,7 +397,11 @@ void HitProp(int x,int y,int dmg,int dt,int src){
       else { Log("A gas canister ruptures. Toxic cloud!",P::toxic); AddGas(x,y,2,8); }
       break;
     case PR_PIPE: if(c.ps==0||c.ps==255){ if(c.ps==0){ c.ps=8; Log("The pipe bursts. Gas is leaking!",P::toxic); AddGas(x,y,0,4); } } break;
-    case PR_CRATE: case PR_COVER: case PR_TABLE:
+    case PR_TANK: if(dmg>=5){ c.p=0; c.decal=2; Log("A specimen tank shatters!",P::shock); Burst(x*16+8.f,y*16+8.f,12,{140,220,210,255},90);
+        for(int k=-1;k<=1;k++) for(int j=-1;j<=1;j++){ int nx=x+j,ny=y+k; if(InB(nx,ny)&&At(nx,ny).t==T_FLOOR&&!At(nx,ny).p&&rng.chance(70)) At(nx,ny).t=T_WATER; }
+        if(MS.env==ENV_BIO||MS.faction==F_MURMUR) AddGas(x,y,1,5); } break;
+    case PR_CONSOLE: case PR_MACHINE: if(c.ps!=3){ c.ps=3; Burst(x*16+8.f,y*16+8.f,8,P::shock,90); if(c.p==PR_MACHINE&&(dt==DT_BLAST||dmg>=14)){ c.p=0; c.decal=2; Explode(x,y,1,8,DT_SHOCK,true,src); } } break;
+    case PR_BUNK: case PR_SHELF: case PR_BENCH: case PR_PLANTER:
       if(dmg>=8&&rng.chance(dt==DT_BLAST?80:30)){ bool hasL=LOOT.count(Idx(x,y))&&!LOOT[Idx(x,y)].empty(); c.p=hasL?PR_LOOT:0; c.decal=2; Burst(x*16+8.f,y*16+8.f,8,{120,100,70,255},70); }
       break;
     case PR_TERMINAL: if(c.ps!=3){ c.ps=3; Burst(x*16+8.f,y*16+8.f,8,P::shock,90); } break;
@@ -419,7 +482,7 @@ void EnvTick(){
     if(c.p==PR_BARREL||c.p==PR_GAS) burnProps.push_back(i);
     for(int k=0;k<4;k++){ int nx=x+DX8[k],ny=y+DY8[k]; if(!Air(nx,ny)) continue; Cell& n=At(nx,ny);
       if(n.gas) n.fire=std::max<uint8_t>(n.fire,1);
-      else if(!n.fire&&n.t!=T_WATER&&(n.p==PR_CRATE||n.p==PR_TABLE||n.p==PR_CORPSE||n.p==PR_BARREL||n.p==PR_GAS)&&rng.chance(35)) n.fire=3; }
+      else if(!n.fire&&n.t!=T_WATER&&(n.p==PR_CRATE||n.p==PR_TABLE||n.p==PR_CORPSE||n.p==PR_BARREL||n.p==PR_GAS||n.p==PR_BUNK||n.p==PR_SHELF||n.p==PR_BENCH||n.p==PR_PLANTER)&&rng.chance(35)) n.fire=3; }
     c.fire--; c.decal=2;
   }
   for(int i:burnProps) if(M[i].p) HitProp(i%MW,i/MW,20,DT_FIRE,-1);

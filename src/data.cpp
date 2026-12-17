@@ -530,6 +530,7 @@ CyberDef CYBER[CA_COUNT]={
   {"Ghost Weave","Ghost","Bend light around you: cloaked for 1-2 turns.",1,5,0,TG_SELF,3},
 };
 const char* ENV_NAME[ENV_COUNT]={"Derelict Hull","Cryo Vault","Overgrown Bio-Lab","Foundry Deck","Reaver Scrapyard","Reactor Ring"};
+const char* RT_NAME[RT_COUNT]={"Corridor","Crew Quarters","Mess Hall","Cargo Bay","Medbay","Laboratory","Engine Room","Bridge","Armory","Hydroponics"};
 const char* ENV_DESC[ENV_COUNT]={
   "Cold steel corridors. Nothing special, which is what should worry you.",
   "Frost on every surface and meltwater on the floor. Shock weapons love it here.",

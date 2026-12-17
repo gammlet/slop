@@ -93,7 +93,7 @@ int HitChance(const Unit& a,int tx,int ty,const WStat& w){
       int sx=(tx>a.x)-(tx<a.x), sy=(ty>a.y)-(ty<a.y); int cx=tx-sx, cy=ty-sy;
       if(InB(cx,cy)){ const Cell& c=At(cx,cy);
         if(c.p==PR_COVER||(c.p==PR_TABLE&&c.ps==1)) ch-=35;
-        else if(c.p==PR_CRATE||c.p==PR_TABLE||c.p==PR_BARREL||c.p==PR_LOCKER||c.p==PR_TERMINAL||c.p==PR_GENERATOR) ch-=20; }
+        else if((c.p>=PR_BUNK&&c.p<=PR_BENCH)||c.p==PR_CRATE||c.p==PR_TABLE||c.p==PR_BARREL||c.p==PR_LOCKER||c.p==PR_TERMINAL||c.p==PR_GENERATOR) ch-=20; }
     }
     if(ti==0&&pc.buff[B_CLOAK]) ch-=30;
   }
@@ -677,13 +677,15 @@ vector<Action> GetActions(int x,int y){
     case PR_GAS: add("Kick gas canister",2,AK_KICK,true); break;
     case PR_LOCKER: if(c.ps==1){ if(pc.perk[P_KEYMASTER]) add("Whisper the lock open",1,AK_WHISPER,true); add("Hack locker ("+std::to_string(HackChance())+"%)",2,AK_HACK,true); add("Force locker ("+std::to_string(ForceChance())+"%)",3,AK_FORCE,true); } else add("Search locker",c.ps==2?1:2,AK_SEARCH,true); break;
     case PR_CORPSE: case PR_LOOT: if(LOOT.count(Idx(x,y))&&!LOOT[Idx(x,y)].empty()) add("Search",1,AK_SEARCH,true); break;
+    case PR_BUNK: case PR_SHELF: case PR_BENCH: if(LOOT.count(Idx(x,y))&&!LOOT[Idx(x,y)].empty()) add(c.p==PR_BUNK?"Search bunk":c.p==PR_SHELF?"Search shelves":"Search workbench",1,AK_SEARCH,true); break;
+    case PR_TANK: add("Smash specimen tank",2,AK_KICK,true); break;
     case PR_TABLE: if(c.ps==0) add("Flip table (full cover)",2,AK_FLIP,true); add("Kick table",2,AK_KICK,true); break;
     case PR_MEDST: if(c.ps==0) add("Use med station",2,AK_USEMED,true); break;
     case PR_PIPE: if(c.ps==0) add("Rupture gas pipe",2,AK_RUPTURE,true); break;
     case PR_CORE: add("Take data core",1,AK_TAKECORE,true); break;
     default: break;
   }
-  if(o<0&&!w.melee&&vis&&(c.p==PR_BARREL||c.p==PR_GAS||c.p==PR_PIPE||c.p==PR_GENERATOR||c.p==PR_TERMINAL||(c.t==T_WATER&&w.dt==DT_SHOCK)))
+  if(o<0&&!w.melee&&vis&&(c.p==PR_BARREL||c.p==PR_GAS||c.p==PR_PIPE||c.p==PR_GENERATOR||c.p==PR_TERMINAL||c.p==PR_TANK||c.p==PR_MACHINE||c.p==PR_CONSOLE||(c.t==T_WATER&&w.dt==DT_SHOCK)))
     add("Shoot it ("+std::to_string(HitChance(p,x,y,w))+"%)",w.apc,AK_ATTACK,false,LOS(p.x,p.y,x,y));
   if(o<0&&Walkable(x,y,&p)&&d>0){ int cost=0; auto pth=FindPath(x,y,&cost); if(!pth.empty()) add("Move here ("+std::to_string(cost)+" AP)",0,AK_MOVE,false); }
   return A;
@@ -692,6 +694,7 @@ vector<Action> GetActions(int x,int y){
 static void KickProp(int x,int y){
   Unit& p=U[0]; int sx=(x>p.x)-(x<p.x), sy=(y>p.y)-(y<p.y);
   Cell& c=At(x,y); int prop=c.p, ps=c.ps; int key=Idx(x,y);
+  if(prop==PR_TANK){ HitProp(x,y,10,DT_KIN,0); return; }
   int cx=x, cy=y;
   for(int s=0;s<3;s++){
     int nx=cx+sx, ny=cy+sy; if(!InB(nx,ny)) break;

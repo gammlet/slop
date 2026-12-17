@@ -757,28 +757,6 @@ static void ScreenEnd(bool win){
 }
 
 // ================================================================ mission rendering
-static int TileSpr(int x,int y,const Cell& c){
-  switch(c.t){
-    case T_FLOOR: return c.var<72?SP_FLOOR: c.var<94?SP_FLOOR2:SP_FLOOR3;
-    case T_GRATE: return SP_GRATE;
-    case T_WALL: { int b=InB(x,y+1)?At(x,y+1).t:T_SPACE; bool wb=(b==T_WALL||b==T_VENT||b==T_SHUTTER||b==T_AIRLOCK||b==T_WINDOW||b==T_WINDOW_BROKEN); return wb?SP_WALL:SP_WALLF; }
-    case T_DOOR: return SP_DOOR; case T_DOOR_OPEN: return SP_DOOR_OPEN; case T_DOOR_LOCKED: return SP_DOOR_LOCK;
-    case T_WINDOW: return SP_WINDOW; case T_WINDOW_BROKEN: return SP_WINDOW_BRK; case T_VENT: return SP_VENT;
-    case T_WATER: return SP_WATER; case T_AIRLOCK: return SP_AIRLOCK; case T_AIRLOCK_OPEN: return SP_AIRLOCK_OPEN;
-    case T_EXTRACT: return SP_EXTRACT; case T_RUBBLE: return SP_RUBBLE; case T_SHUTTER: return SP_SHUTTER;
-  }
-  return -1;
-}
-static int PropSpr(const Cell& c){
-  switch(c.p){
-    case PR_CRATE: return SP_CRATE; case PR_BARREL: return SP_BARREL; case PR_GAS: return SP_GAS;
-    case PR_TERMINAL: return c.ps>=2?SP_TERMINAL_OFF:SP_TERMINAL; case PR_GENERATOR: return c.ps==9?SP_GENERATOR_OFF:SP_GENERATOR;
-    case PR_LOCKER: return c.ps==1?SP_LOCKER:SP_LOCKER_OPEN; case PR_MEDST: return c.ps?SP_MEDST_OFF:SP_MEDST;
-    case PR_PIPE: return c.ps==0?SP_PIPE:SP_PIPE_BRK; case PR_TABLE: return c.ps?SP_TABLE_FLIP:SP_TABLE;
-    case PR_CORE: return SP_CORE; case PR_CORPSE: return SP_CORPSE; case PR_LOOT: return SP_LOOT; case PR_MINE: return SP_MINE; case PR_COVER: return SP_COVER;
-  }
-  return -1;
-}
 static Color Shade(float b){ Color tint{255,255,255,255};
   static const Color ET[ENV_COUNT]={{220,236,255,255},{200,232,255,255},{220,255,200,255},{255,220,180,255},{255,236,210,255},{255,206,200,255}}; tint=ET[std::max(0,std::min(ENV_COUNT-1,MS.env))];
   b=std::max(0.f,std::min(1.f,b)); return {(unsigned char)(tint.r*b),(unsigned char)(tint.g*b),(unsigned char)(tint.b*b),255}; }
@@ -800,14 +778,20 @@ static void ComputePathPreview(){
   int cost=0; auto pth=FindPath(hx,hy,&cost); int acc=0, free=pc.moveFree;
   for(auto& q:pth){ int c=(free>0?0:1)+(At(q.first,q.second).t==T_DOOR?1:0); if(free>0) free--; acc+=c; PV3.push_back(q); PV3ok.push_back(acc<=p.ap); }
 }
+static float pxOX=0, pxOY=0; static RenderTexture2D PXRT{};
+static Vector2 ProjW(Vector3 w,bool* on){
+  if(R3D_On()) return R3D_Project(w,on);
+  Vector2 s{w.x*16-pxOX, w.z*16-pxOY-w.y*16};
+  if(on) *on= s.x>=0&&s.y>=0&&s.x<VIEW_W&&s.y<VIEW_H; return s; }
+static float UnitTopW(int i){ if(R3D_On()) return R3D_UnitTop(i); return U[i].boss?1.7f:1.12f; }
 static void DrawMission3DOverlay(){
   ClearBackground(BLANK);
   Unit& p=U[0];
   for(size_t i=0;i<U.size();i++){ Unit& u=U[i]; if(!u.alive) continue;
-    // keep the 2D interpolation running: the 3D renderer reads dx/dy
-    u.dx+=(u.x-u.dx)*std::min(1.f,GetFrameTime()*16); u.dy+=(u.y-u.dy)*std::min(1.f,GetFrameTime()*16); u.flash-=GetFrameTime();
+    // keep the 2D interpolation running: the 3D renderer reads dx/dy (the pixel world pass does its own)
+    if(R3D_On()){ u.dx+=(u.x-u.dx)*std::min(1.f,GetFrameTime()*16); u.dy+=(u.y-u.dy)*std::min(1.f,GetFrameTime()*16); u.flash-=GetFrameTime(); }
     bool vis=At(u.x,u.y).vis||i==0; if(!vis) continue;
-    bool on=false; Vector2 s=R3D_Project({u.dx+0.5f,R3D_UnitTop((int)i)+0.12f,u.dy+0.5f},&on); if(!on) continue;
+    bool on=false; Vector2 s=ProjW({u.dx+0.5f,UnitTopW((int)i)+0.12f,u.dy+0.5f},&on); if(!on) continue;
     float px=floorf(s.x-8), py=floorf(s.y);
     if(i>0&&(u.hp<u.maxhp||(hx==u.x&&hy==u.y))) Bar(px,py-3,16,3,(float)u.hp,(float)u.maxhp,u.team==1?P::blood:P::shock);
     if(i>0&&u.team==1&&!u.aware) Tx("?",px+12,py-11,P::faint);
@@ -815,69 +799,78 @@ static void DrawMission3DOverlay(){
     if(i==0&&u.ow) Tx("OW",px,py-10,P::gold);
     if(u.def==E_SURVIVOR&&u.team==0&&i>0&&fmodf(T,1.2f)<0.8f) Tx("?",px+6,py-12,P::gold);
   }
-  for(auto& q:POPS){ bool on=false; Vector2 s=R3D_Project({q.x/16,1.3f,q.y/16},&on); if(!on) continue; float a=std::min(1.f,q.life*2); float y=s.y-(1.1f-q.life)*16;
+  for(auto& q:POPS){ bool on=false; Vector2 s=ProjW({q.x/16,R3D_On()?1.3f:0.f,q.y/16},&on); if(!on) continue; float a=std::min(1.f,q.life*2); float y=s.y-(1.1f-q.life)*16;
     TxC(q.s,s.x+1,y+1,ColorAlpha(BLACK,a)); TxC(q.s,s.x,y,ColorAlpha(q.c,a)); }
   if(!PV3.empty()){ int acc=0,free=pc.moveFree; for(auto& q:PV3){ acc+=(free>0?0:1)+(At(q.first,q.second).t==T_DOOR?1:0); if(free>0) free--; }
-    bool on=false; Vector2 s=R3D_Project({hx+0.5f,0.15f,hy+0.5f},&on); if(on) TxC(std::to_string(acc)+" AP",s.x,s.y-16,acc<=p.ap?P::good:P::blood); }
+    bool on=false; Vector2 s=ProjW({hx+0.5f,0.15f,hy+0.5f},&on); if(on) TxC(std::to_string(acc)+" AP",s.x,s.y-16,acc<=p.ap?P::good:P::blood); }
   if(hx>=0&&ov==OV_NONE){ int o=UnitAt(hx,hy);
     if(o>0&&At(hx,hy).vis&&phase==0){ const EnemyDef& e=ENEMIES[U[o].def]; WStat w=UnitWeapon(p); string s=e.name+(U[o].team==2?" (ally)":"");
       if(U[o].team==1){ int hc=HitChance(p,hx,hy,w); bool can=(w.melee&&Dist(p.x,p.y,hx,hy)<=1)||(!w.melee&&LOS(p.x,p.y,hx,hy)); s+=can? "  "+std::to_string(hc)+"%":"  no shot"; }
-      bool on=false; Vector2 sp=R3D_Project({U[o].dx+0.5f,R3D_UnitTop(o)*0.6f,U[o].dy+0.5f},&on);
+      bool on=false; Vector2 sp=ProjW({U[o].dx+0.5f,UnitTopW(o)*0.6f,U[o].dy+0.5f},&on);
       float wx=sp.x+14, wy=sp.y-12; if(wx+TW(s)+8>VIEW_W) wx=sp.x-TW(s)-22; wy=std::max(2.f,std::min((float)VIEW_H-26,wy));
       PanelR({wx,wy,(float)TW(s)+8,24},{12,12,14,230},P::line); Tx(s,wx+4,wy+3,P::ink);
       Tx("HP "+std::to_string(U[o].hp)+"/"+std::to_string(U[o].maxhp)+(U[o].aware?"":"  unaware"),wx+4,wy+13,P::dim); } }
-  DrawRectangleGradientV(0,0,VIEW_W,20,ColorAlpha(BLACK,0.5f),BLANK);
+  if(R3D_On()) DrawRectangleGradientV(0,0,VIEW_W,20,ColorAlpha(BLACK,0.5f),BLANK);
+  else { DrawRectangleGradientV(0,0,VIEW_W,24,ColorAlpha(BLACK,0.6f),BLANK); DrawRectangleGradientV(0,VIEW_H-24,VIEW_W,24,BLANK,ColorAlpha(BLACK,0.6f));
+    DrawRectangleGradientH(0,0,24,VIEW_H,ColorAlpha(BLACK,0.6f),BLANK); DrawRectangleGradientH(VIEW_W-24,0,24,VIEW_H,BLANK,ColorAlpha(BLACK,0.6f)); }
   MissionBanner();
-  Tx("[Z][C] rotate  wheel zoom  F3 pixel view",VIEW_W-TW("[Z][C] rotate  wheel zoom  F3 pixel view")-6,VIEW_H-11,ColorAlpha(P::faint,0.8f));
+  { const char* hint=R3D_On()?"[Z][C] rotate  wheel zoom  F3 pixel view":"F3 3D view"; Tx(hint,VIEW_W-TW(hint)-6,VIEW_H-11,ColorAlpha(P::faint,0.8f)); }
 }
-static void DrawMission(){
-  if(R3D_On()){ DrawMission3DOverlay(); return; }
+// ---- pixel view: the world is drawn into PXRT at 2x the view size (32 source px per tile) under a
+// zoom-2 Camera2D, so all world coordinates stay 16/tile. Text, bars and tooltips are drawn by the
+// shared overlay at 1x on the UI layer, exactly like the 3D view.
+static void DrawMissionWorld(){
   ClearBackground(BLACK);
   Unit& p=U[0];
   float tx=p.dx*16+8-VIEW_W/2.f, ty=p.dy*16+8-VIEW_H/2.f;
   camX+=(tx-camX)*std::min(1.f,GetFrameTime()*8); camY+=(ty-camY)*std::min(1.f,GetFrameTime()*8);
   float sx=SHAKE>0?frng.range(-100,100)/100.f*std::min(SHAKE,8.f):0, sy=SHAKE>0?frng.range(-100,100)/100.f*std::min(SHAKE,8.f):0;
-  float ox=floorf(camX-sx), oy=floorf(camY-sy);
-  int x0=std::max(0,(int)(ox/16)-1), y0=std::max(0,(int)(oy/16)-1), x1=std::min(MW-1,(int)((ox+VIEW_W)/16)+1), y1=std::min(MH-1,(int)((oy+VIEW_H)/16)+1);
+  float ox=floorf((camX-sx)*2)/2, oy=floorf((camY-sy)*2)/2; pxOX=ox; pxOY=oy;
+  int x0=std::max(0,(int)(ox/16)-1), y0=std::max(0,(int)(oy/16)-1), x1=std::min(MW-1,(int)((ox+VIEW_W)/16)+1), y1=std::min(MH-1,(int)((oy+VIEW_H)/16)+2);
   int R=pc.st[ST_SIGHT]; if(!MS.lights) R=std::max(3,R-3);
-  // space
-  for(int y=y0;y<=y1;y++) for(int x=x0;x<=x1;x++){ if(At(x,y).t!=T_SPACE) continue; uint32_t h=Hash(x*7+1,y*13+5);
-    if(h%5==0){ unsigned char b=(unsigned char)(60+h%140*(0.7f+0.3f*sinf(T*1.5f+h))); DrawPixel((int)(x*16-ox+h%16),(int)(y*16-oy+(h>>8)%16),{b,b,(unsigned char)std::min(255,b+30),255}); } }
-  // tiles & props
+  // space: two parallax star layers behind the hull
+  for(int L=0;L<2;L++){ float par=L?0.3f:0.6f, sox=ox*par, soy=oy*par;
+    for(int cy=(int)floorf(soy/16)-1;cy<=(int)floorf((soy+VIEW_H)/16)+1;cy++) for(int cx=(int)floorf(sox/16)-1;cx<=(int)floorf((sox+VIEW_W)/16)+1;cx++){
+      uint32_t h=Hash(cx*7+1+L*977,cy*13+5); if(h%(L?3:5)) continue;
+      float scx=cx*16+(h%32)/2.f-sox, scy=cy*16+((h>>8)%32)/2.f-soy; int mx=(int)floorf((scx+ox)/16), my=(int)floorf((scy+oy)/16);
+      if(InB(mx,my)&&At(mx,my).t!=T_SPACE&&At(mx,my).seen) continue;
+      unsigned char bb=(unsigned char)((L?45:80)+(h>>12)%120*(0.7f+0.3f*sinf(T*1.5f+h%97))); float sz=(h>>20)%9==0?1.f:0.5f;
+      DrawRectangleRec({scx,scy,sz,sz},{bb,bb,(unsigned char)std::min(255,bb+30),255}); } }
+  auto shadeAt=[&](int x,int y,const Cell& c)->Color{ float b; if(c.vis){ float d=sqrtf((float)((x-p.x)*(x-p.x)+(y-p.y)*(y-p.y)))/std::max(1,R); b=1-0.6f*powf(d,1.5f); if(!MS.lights) b*=0.68f; b=std::max(0.3f,b); } else b=0.2f; return Shade(b); };
+  // tiles
   for(int y=y0;y<=y1;y++) for(int x=x0;x<=x1;x++){
     const Cell& c=At(x,y); if(c.t==T_SPACE||!c.seen) continue;
-    float b; if(c.vis){ float d=sqrtf((float)((x-p.x)*(x-p.x)+(y-p.y)*(y-p.y)))/std::max(1,R); b=1-0.6f*powf(d,1.5f); if(!MS.lights) b*=0.68f; b=std::max(0.3f,b); } else b=0.2f;
-    Color sh=Shade(b); float px=x*16-ox, py=y*16-oy;
-    int ts=TileSpr(x,y,c); if(ts>=0){ if(c.t==T_WATER){ float w=0.85f+0.15f*sinf(T*2+x*0.7f+y); sh={(unsigned char)(sh.r*w),(unsigned char)(sh.g*w),(unsigned char)(sh.b*w),255}; } DrawSpr(ts,px,py,sh); }
+    Color sh=shadeAt(x,y,c); float px=x*16-ox, py=y*16-oy; float b=sh.g/255.f;
+    PXA_Tile(x,y,px,py,sh);
+    PXA_Deco(x,y,px,py,sh);
     if(c.decal==1||c.decal==4){ uint32_t h=Hash(x,y*3); Color dc=c.decal==1?Color{(unsigned char)(110*b),(unsigned char)(12*b),(unsigned char)(10*b),255}:Color{(unsigned char)(60*b),(unsigned char)(100*b),(unsigned char)(20*b),255};
-      for(int k=0;k<9;k++){ int ddx=(int)((h>>(k*3))%10)+3, ddy=(int)((h>>(k*2+5))%10)+3; DrawRectangle((int)px+ddx,(int)py+ddy,1+(k%3==0),1+(k%2),dc); } }
-    if(c.decal==2) DrawRectangle((int)px+2,(int)py+3,12,10,ColorAlpha(BLACK,0.35f));
-    int ps=PropSpr(c); if(ps>=0) DrawSpr(ps,px,py,sh);
+      for(int k=0;k<14;k++){ float ddx=(float)((h>>(k*3))%20)/2+3, ddy=(float)((h>>(k*2+5))%20)/2+3; DrawRectangleRec({px+ddx,py+ddy,0.5f+0.5f*(k%3==0)+0.5f*(k%4==1),0.5f+0.5f*(k%2)},dc); } }
+    if(c.decal==2){ DrawCircle((int)px+8,(int)py+8,6.5f,ColorAlpha(BLACK,0.28f)); DrawCircle((int)px+8,(int)py+8,4,ColorAlpha(BLACK,0.25f)); }
+  }
+  // props (row order so tall props overlap the row above)
+  for(int y=y0;y<=y1;y++) for(int x=x0;x<=x1;x++){
+    const Cell& c=At(x,y); if(c.t==T_SPACE||!c.seen) continue;
+    Color sh=shadeAt(x,y,c); float px=x*16-ox, py=y*16-oy;
+    if(c.p) PXA_Prop(x,y,px,py,sh);
+    PXA_WallTop(x,y,px,py,sh);
     if(c.vis){
-      if(c.gas) DrawRectangle((int)px,(int)py,16,16,ColorAlpha(P::toxic,std::min(0.55f,c.gas*0.06f+0.05f*sinf(T*2+x+y))));
-      if(c.smoke) DrawRectangle((int)px,(int)py,16,16,ColorAlpha({70,72,78,255},std::min(0.7f,c.smoke*0.11f+0.04f*sinf(T*1.5f+x*0.9f+y))));
-      if(c.elec&&fmodf(T*20,2)<1) DrawRectangle((int)px,(int)py,16,16,ColorAlpha(P::shock,0.5f));
-      if(c.fire){ for(int k=0;k<5;k++){ float fx=px+2+(Hash(x*5+k,y)%12), fy=py+12-fmodf(T*20+k*3+Hash(x,y+k)%7,12); DrawRectangle((int)fx,(int)fy,2,3,k%2?P::fire:Color{255,220,90,255}); }
-        DrawRectangle((int)px,(int)py+10,16,6,ColorAlpha(P::fire,0.5f)); }
+      if(c.gas){ for(int k=0;k<3;k++){ float wv=sinf(T*1.3f+x*0.8f+y*1.1f+k*2.1f); DrawRectangleRec({px+k*1.5f,py+3+k*4+wv,16-k*3.f,5},ColorAlpha(P::toxic,std::min(0.4f,c.gas*0.04f+0.04f))); } DrawRectangle((int)px,(int)py,16,16,ColorAlpha(P::toxic,std::min(0.3f,c.gas*0.03f))); }
+      if(c.smoke){ for(int k=0;k<3;k++){ float wv=sinf(T*0.9f+x*1.3f+y*0.7f+k*1.7f); DrawCircle((int)(px+4+k*4+wv*2),(int)(py+5+(k%2)*5),4.5f+wv,ColorAlpha({80,82,88,255},std::min(0.45f,c.smoke*0.07f))); } }
+      if(c.elec&&fmodf(T*20,2)<1){ DrawRectangle((int)px,(int)py,16,16,ColorAlpha(P::shock,0.3f)); uint32_t h=Hash(x,y+(int)(T*20)); float ax=px+2+h%12, ay=py+2; for(int k=0;k<4;k++){ float bx=ax+((int)((h>>(k*4))%7)-3), by=ay+3.5f; DrawLineEx({ax,ay},{bx,by},0.5f,WHITE); ax=bx; ay=by; } }
+      if(c.fire){ for(int k=0;k<9;k++){ float fx=px+1.5f+(Hash(x*5+k,y)%26)/2.f, fy=py+13-fmodf(T*20+k*3+Hash(x,y+k)%7,12); float sz=k%3==0?1.5f:1; DrawRectangleRec({fx,fy,sz,sz*1.5f},k%3==0?Color{255,240,160,255}:k%2?P::fire:Color{255,200,70,255}); }
+        DrawRectangleGradientV((int)px,(int)py+6,16,10,BLANK,ColorAlpha(P::fire,0.55f)); }
       if(c.p==PR_CORE){ BeginBlendMode(BLEND_ADDITIVE); DrawCircle((int)px+8,(int)py+7,6+sinf(T*4)*1.5f,ColorAlpha(P::shock,0.25f)); EndBlendMode(); }
-      if(c.p==PR_TERMINAL&&c.ps<2){ BeginBlendMode(BLEND_ADDITIVE); DrawCircle((int)px+8,(int)py+6,8,ColorAlpha(P::toxic,0.08f)); EndBlendMode(); }
+      if((c.p==PR_TERMINAL&&c.ps<2)||(c.p==PR_CONSOLE&&c.ps!=3)){ BeginBlendMode(BLEND_ADDITIVE); DrawCircle((int)px+8,(int)py+6,9,ColorAlpha(c.p==PR_CONSOLE?P::shock:P::toxic,0.07f)); EndBlendMode(); }
     }
   }
   // fire glow
   BeginBlendMode(BLEND_ADDITIVE);
   for(int y=y0;y<=y1;y++) for(int x=x0;x<=x1;x++) if(At(x,y).vis&&At(x,y).fire) DrawCircleGradient((int)(x*16-ox+8),(int)(y*16-oy+8),26,ColorAlpha(P::fire,0.18f+0.05f*sinf(T*9+x)),BLANK);
   EndBlendMode();
-  // breach markers
-  for(auto& br:BREACHES) if(At(br.x,br.y).seen&&fmodf(T,0.6f)<0.3f) DrawRectangleLines((int)(br.x*16-ox),(int)(br.y*16-oy),16,16,P::blood);
-  // targeting overlay
+  for(auto& br:BREACHES) if(At(br.x,br.y).seen&&fmodf(T,0.6f)<0.3f) DrawRectangleLinesEx({br.x*16-ox,br.y*16-oy,16,16},0.5f,P::blood);
   if(TGT.on){ for(int y=y0;y<=y1;y++) for(int x=x0;x<=x1;x++) if(At(x,y).vis&&Dist(x,y,p.x,p.y)<=TGT.range&&!Opaque(x,y)) DrawRectangle((int)(x*16-ox),(int)(y*16-oy),16,16,ColorAlpha(P::acc,0.10f)); }
-  // path preview
-  if(phase==0&&ov==OV_NONE&&hx>=0&&!TGT.on){
-    int o=UnitAt(hx,hy);
-    if(o<0&&Walkable(hx,hy,&p)&&At(hx,hy).seen){ int cost=0; auto pth=FindPath(hx,hy,&cost); int acc=0; int free=pc.moveFree;
-      for(auto& q:pth){ int c=(free>0?0:1)+(At(q.first,q.second).t==T_DOOR?1:0); if(free>0) free--; acc+=c; DrawRectangle((int)(q.first*16-ox+6),(int)(q.second*16-oy+6),4,4,acc<=p.ap?P::good:P::blood); }
-      if(!pth.empty()) Tx(std::to_string(acc)+" AP",hx*16-ox+2,hy*16-oy-10,acc<=p.ap?P::good:P::blood); }
-  }
+  // path preview dots
+  for(size_t k=0;k<PV3.size();k++){ float qx=PV3[k].first*16-ox, qy=PV3[k].second*16-oy; Color pc2=PV3ok[k]?P::good:P::blood; DrawRectangleRec({qx+6,qy+6,4,4},ColorAlpha(BLACK,0.5f)); DrawRectangleRec({qx+6.5f,qy+6.5f,3,3},pc2); }
   // units
   for(size_t i=0;i<U.size();i++){
     Unit& u=U[i]; if(!u.alive) continue;
@@ -885,48 +878,35 @@ static void DrawMission(){
     bool vis=At(u.x,u.y).vis||i==0; bool sensed=false;
     if(!vis&&i>0){ int d=Dist(u.x,u.y,p.x,p.y); if(pc.scanT>0||(pc.perk[P_MURMUR_SIGHT]&&d<=8)) sensed=true; if(!sensed) continue; }
     float px=u.dx*16-ox, py=u.dy*16-oy, bob=(u.def>=0&&(ENEMIES[u.def].flags&EF_FLY))?sinf(T*4+i)*2-2:0;
-    if(sensed){ DrawRectangleLines((int)px+2,(int)py+2,12,12,ColorAlpha(P::blood,0.6f+0.3f*sinf(T*6))); continue; }
+    if(sensed){ DrawRectangleLinesEx({px+2,py+2,12,12},0.5f,ColorAlpha(P::blood,0.6f+0.3f*sinf(T*6))); continue; }
     int spr = i==0? RACES[pc.race].sprite : ENEMIES[u.def].sprite;
     int look = i==0? RaceLook(pc.race) : (u.look>=0? u.look : EnemyLook(u.def));
     float sc = u.boss?1.5f:1.f; float bx=px-(sc-1)*8, by=py-(sc-1)*14+bob;
-    DrawEllipse((int)px+8,(int)py+14,6*sc,2,ColorAlpha(BLACK,0.5f));
+    DrawEllipse((int)px+8,(int)py+14,6.5f*sc,2.5f,ColorAlpha(BLACK,0.45f));
+    if(u.team!=0||i==0){ Color rc= i==0?CLASSES[pc.cls].col: u.team==1?P::blood:P::shock; DrawEllipseLines((int)px+8,(int)py+14,7*sc,3,ColorAlpha(rc,0.35f)); }
     Color tint=WHITE; if(i==0&&pc.buff[B_CLOAK]) tint=ColorAlpha(WHITE,0.45f);
     if(look>=0){ float lx=px+8-12*sc, ly=py+14-22*sc+bob; int br= sinf(T*2.2f+i*1.7f)>0.45f?1:0; Color mc= i==0?CLASSES[pc.cls].col:WHITE;
       DrawPerson(look,lx,ly,mc,u.face,sc,br,tint);
-      if(u.flash>0){ BeginBlendMode(BLEND_ADDITIVE); DrawPerson(look,lx,ly,WHITE,u.face,sc,br,ColorAlpha(WHITE,u.flash*3)); EndBlendMode(); }
-      py-=7*sc; }
+      if(u.flash>0){ BeginBlendMode(BLEND_ADDITIVE); DrawPerson(look,lx,ly,WHITE,u.face,sc,br,ColorAlpha(WHITE,u.flash*3)); EndBlendMode(); } }
     else {
-    DrawSpr(spr,bx,by,tint,u.face,sc);
-    if(i==0) DrawMask(spr,bx,by,ColorAlpha(CLASSES[pc.cls].col,tint.a/255.f),u.face,sc);
-    if(u.flash>0){ BeginBlendMode(BLEND_ADDITIVE); DrawSpr(spr,bx,by,ColorAlpha(WHITE,u.flash*3),u.face,sc); EndBlendMode(); } }
-    if(u.team==2&&i>0) DrawRectangle((int)px+6,(int)py-3,4,2,P::shock);
-    if(u.team==0&&i>0) DrawRectangle((int)px+6,(int)py-3,4,2,P::gold);
-    if(i>0&&(u.hp<u.maxhp||(hx==u.x&&hy==u.y))){ Bar(px,py-3,16,3,(float)u.hp,(float)u.maxhp,u.team==1?P::blood:P::shock); }
-    if(i>0&&u.team==1&&!u.aware) Tx("?",px+12,py-8,P::faint);
-    if(u.stun) DrawRectangle((int)px+1,(int)py+1,2,2,P::gold); if(u.burn) DrawRectangle((int)px+4,(int)py+1,2,2,P::fire); if(u.poison) DrawRectangle((int)px+7,(int)py+1,2,2,P::toxic);
-    if(i==0&&u.ow) Tx("OW",px,py-9,P::gold);
-    if(i==0&&u.brace) DrawRectangleLines((int)px,(int)py+(look>=0?7:0),16,16,P::steel);
-    if(u.def==E_SURVIVOR&&u.team==0&&i>0) Tx(fmodf(T,1.2f)<0.8f?"?":"",px+6,py-10,P::gold);
+      DrawSpr(spr,bx,by,tint,u.face,sc);
+      if(i==0) DrawMask(spr,bx,by,ColorAlpha(CLASSES[pc.cls].col,tint.a/255.f),u.face,sc);
+      if(u.flash>0){ BeginBlendMode(BLEND_ADDITIVE); DrawSpr(spr,bx,by,ColorAlpha(WHITE,u.flash*3),u.face,sc); EndBlendMode(); } }
+    if(i==0&&u.brace) DrawRectangleLinesEx({px,py,16,16},0.5f,P::steel);
   }
   // fx
-  for(auto& t:TRACERS){ DrawLineEx({t.x1-ox,t.y1-oy},{t.x2-ox,t.y2-oy},1.5f,ColorAlpha(t.c,std::min(1.f,t.life*8))); }
+  for(auto& t:TRACERS){ DrawLineEx({t.x1-ox,t.y1-oy},{t.x2-ox,t.y2-oy},1.f,ColorAlpha(t.c,std::min(1.f,t.life*8))); DrawLineEx({t.x1-ox,t.y1-oy},{t.x2-ox,t.y2-oy},0.5f,ColorAlpha(WHITE,std::min(1.f,t.life*6))); }
   BeginBlendMode(BLEND_ADDITIVE);
-  for(auto& q:PARTS){ float a=1-q.life/q.max; DrawRectangle((int)(q.x-ox),(int)(q.y-oy),(int)q.size,(int)q.size,ColorAlpha(q.c,a)); }
+  for(auto& q:PARTS){ float a=1-q.life/q.max; float s2=std::max(0.5f,q.size*0.75f); DrawRectangleRec({q.x-ox,q.y-oy,s2,s2},ColorAlpha(q.c,a)); }
+  for(auto& b:BLASTS){ float f=b.t/b.max; DrawCircleLines((int)(b.x*16-ox+8),(int)(b.y*16-oy+8),b.r*16*f,ColorAlpha(b.c,1-f)); DrawCircleGradient((int)(b.x*16-ox+8),(int)(b.y*16-oy+8),b.r*12*(0.5f+f),ColorAlpha(b.c,0.4f*(1-f)),BLANK); }
   EndBlendMode();
-  for(auto& q:POPS){ float a=std::min(1.f,q.life*2); TxC(q.s,q.x-ox+1,q.y-oy-(1.1f-q.life)*16+1,ColorAlpha(BLACK,a)); TxC(q.s,q.x-ox,q.y-oy-(1.1f-q.life)*16,ColorAlpha(q.c,a)); }
-  // hover
-  if(hx>=0&&ov==OV_NONE){ DrawRectangleLines((int)(hx*16-ox),(int)(hy*16-oy),16,16,ColorAlpha(TGT.on?P::acc:P::ink,0.7f));
-    int o=UnitAt(hx,hy);
-    if(o>0&&At(hx,hy).vis&&phase==0){ const EnemyDef& e=ENEMIES[U[o].def]; WStat w=UnitWeapon(p); string s=e.name+(U[o].team==2?" (ally)":"");
-      if(U[o].team==1){ int hc=HitChance(p,hx,hy,w); bool can=(w.melee&&Dist(p.x,p.y,hx,hy)<=1)||(!w.melee&&LOS(p.x,p.y,hx,hy)); s+=can? "  "+std::to_string(hc)+"%":"  no shot"; }
-      float wx=hx*16-ox+18, wy=hy*16-oy; if(wx+TW(s)+8>VIEW_W) wx=hx*16-ox-TW(s)-10; PanelR({wx,wy,(float)TW(s)+8,24},{12,12,14,230},P::line); Tx(s,wx+4,wy+3,P::ink);
-      Tx("HP "+std::to_string(U[o].hp)+"/"+std::to_string(U[o].maxhp)+(U[o].aware?"":"  unaware"),wx+4,wy+13,P::dim); }
-  }
-  // darkness vignette over the map
-  DrawRectangleGradientV(0,0,VIEW_W,24,ColorAlpha(BLACK,0.6f),BLANK); DrawRectangleGradientV(0,VIEW_H-24,VIEW_W,24,BLANK,ColorAlpha(BLACK,0.6f));
-  DrawRectangleGradientH(0,0,24,VIEW_H,ColorAlpha(BLACK,0.6f),BLANK); DrawRectangleGradientH(VIEW_W-24,0,24,VIEW_H,BLANK,ColorAlpha(BLACK,0.6f));
-  MissionBanner();
+  if(hx>=0&&ov==OV_NONE) DrawRectangleLinesEx({hx*16-ox,hy*16-oy,16,16},0.5f,ColorAlpha(TGT.on?P::acc:P::ink,0.8f));
 }
+static void PX_Render(){
+  if(PXRT.id==0){ PXRT=LoadRenderTexture(VIEW_W*2,VIEW_H*2); SetTextureFilter(PXRT.texture,TEXTURE_FILTER_POINT); }
+  BeginTextureMode(PXRT); Camera2D c{}; c.zoom=2; BeginMode2D(c); DrawMissionWorld(); EndMode2D(); EndTextureMode();
+}
+static void DrawMission(){ DrawMission3DOverlay(); }
 
 static bool SideBtn(Rectangle r,const string& l,bool en=true){ return Btn(r,l,en); }
 static void DrawSidebar(){
@@ -1325,7 +1305,7 @@ static void UpdateFX(float dt){
 // ================================================================ autotest (screenshots + fuzzing)
 static void Shot(const string& name){
   Image img=LoadImageFromTexture(target.texture); ImageFlipVertical(&img); ImageResizeNN(&img,VW*2,VH*2);
-  if(gs==GS_MISSION&&R3D_On()){ Image bg=GenImageColor(VW*2,VH*2,BLACK); Image d3=R3D_Snapshot(); ImageResize(&d3,VIEW_W*2,VIEW_H*2);
+  if(gs==GS_MISSION&&!U.empty()){ Image bg=GenImageColor(VW*2,VH*2,BLACK); Image d3; if(R3D_On()) d3=R3D_Snapshot(); else { d3=LoadImageFromTexture(PXRT.texture); ImageFlipVertical(&d3); } ImageResize(&d3,VIEW_W*2,VIEW_H*2);
     ImageDraw(&bg,d3,{0,0,(float)d3.width,(float)d3.height},{0,0,(float)d3.width,(float)d3.height},WHITE);
     ImageDraw(&bg,img,{0,0,(float)img.width,(float)img.height},{0,0,(float)img.width,(float)img.height},WHITE); UnloadImage(d3); UnloadImage(img); img=bg; }
   ImageFormat(&img,PIXELFORMAT_UNCOMPRESSED_R8G8B8);
@@ -1369,6 +1349,9 @@ static void AutoStep(){
     const char* names[]={"Piston Arm","Grapple Arm","Mono-Lash Arm","Cannon Arm","Dash Servos","Jump-Jack Legs","Sprint Tendons","Overclock Heart","Nanite Heart","Tesla Core","Thermal Optic","Smart-Link Optic","Ghost Optic"};
     static const int DXA[8]={1,-1,0,0,1,1,-1,-1}, DYA[8]={0,0,1,-1,1,-1,1,-1};
     int ok=0, n=0;
+    { int best=-1,bx=U[0].x,by=U[0].y; for(int y=0;y<MH;y++) for(int x=0;x<MW;x++){ if(!Walkable(x,y,nullptr,false)||UnitAt(x,y)>=0) continue; int sc2=0;
+        for(int j=-3;j<=3;j++) for(int i=-3;i<=3;i++) if(Walkable(x+i,y+j,nullptr,false)&&UnitAt(x+i,y+j)<0) sc2++; if(sc2>best){ best=sc2; bx=x; by=y; } }
+      U[0].x=bx; U[0].y=by; U[0].dx=(float)bx; U[0].dy=(float)by; ComputeFOV(); }
     for(const char* nm: names){ int id=FindItem(string(nm)+" Mk III"); if(id<0){ printf("missing %s\n",nm); continue; } n++;
       const ItemDef& d=ITEMS[id]; int sl=d.cslot; pc.eq[EQ_CARM+sl]=MakeInst(id); Recalc(); pc.ccd[sl]=0; U[0].ap=30; ComputeFOV();
       int tx=U[0].x, ty=U[0].y, spawned=-1; int tg=CYBER[d.ab].tg; int want= d.ab==CA_PUNCH||d.ab==CA_LASH? 1 : (d.ab==CA_GRAPPLE||d.ab==CA_SMARTLINK)? 3 : (d.ab==CA_DASH||d.ab==CA_LEAP||d.ab==CA_CANNON)? 2 : 0;
@@ -1413,6 +1396,9 @@ static void AutoStep(){
   if(AF==1500) Shot("07_mission_late.png");
   for(int e=0;e<ENV_COUNT;e++){ if(AF==1504+e*6&&gs==GS_MISSION) MS.env=e; if(AF==1508+e*6&&gs==GS_MISSION) Shot("13_env_"+std::to_string(e)+".png"); }
   if(AF==1502) R3D_Turn(-1);
+  if(AF==1540&&gs==GS_MISSION){ R3D_Set(false); for(int y=0;y<MH;y++) for(int x=0;x<MW;x++) if(Dist(x,y,U[0].x,U[0].y)<=16) At(x,y).seen=true; }
+  for(int e=0;e<ENV_COUNT;e++){ if(AF==1542+e*6&&gs==GS_MISSION) MS.env=e; if(AF==1546+e*6&&gs==GS_MISSION) Shot("14_px_env_"+std::to_string(e)+".png"); }
+  if(AF==1580) R3D_Set(true);
   if(AF==2400){ if(gs==GS_MISSION) MissionComplete(true); }
   if(AF==2404) Shot("08_result.png");
   if(AF==2406){ gs=GS_CODEX; codexTab=3; }
@@ -1428,6 +1414,18 @@ static void AutoStep(){
 
 // windowless logic test: item text for every item + drag/drop fuzz, no save file touched
 extern "C" { int glfwInit(void); void* glfwGetPrimaryMonitor(void); }
+static int MapDump(int seed,int fac){
+  BuildData(); pc=Player(); Recalc(); pc.hp=pc.maxhp; GenMission((uint32_t)seed,0,1,fac,false);
+  const char* PC=" CbgTGLm-tKx*~#BcSVPEW"; // prop glyphs by PR_ index
+  int cnt[RT_COUNT]={0};
+  for(int y=0;y<MH;y++){ string row; for(int x=0;x<MW;x++){ const Cell& c=At(x,y); char ch=' ';
+      switch(c.t){ case T_FLOOR: ch= c.deco? ".rh~d,bo>%lks"[c.deco] : '.'; break; case T_GRATE: ch=':'; break; case T_WALL: ch='#'; break; case T_DOOR: case T_DOOR_OPEN: ch='+'; break; case T_DOOR_LOCKED: ch='X'; break;
+        case T_WATER: ch='w'; break; case T_WINDOW: ch='='; break; case T_VENT: ch='v'; break; case T_EXTRACT: ch='E'; break; case T_AIRLOCK: ch='A'; break; default: ch=c.t==T_SPACE?' ':'?'; }
+      if(c.p&&c.p<PR_COUNT) ch=PC[c.p]; if(UnitAt(x,y)==0) ch='@'; row+=ch; }
+    printf("%s\n",row.c_str()); }
+  std::map<int,int> rooms; for(int i=0;i<MW*MH;i++) if(M[i].room>=0) rooms[M[i].room]=M[i].rt; for(auto& kv:rooms) cnt[kv.second]++;
+  printf("env=%s rooms:",ENV_NAME[MS.env]); for(int i=0;i<RT_COUNT;i++) if(cnt[i]) printf(" %s=%d",RT_NAME[i],cnt[i]); printf("\n");
+  return 0; }
 static int LogicTest(){
   BuildData(); size_t chars=0;
   for(auto& d:ITEMS) chars+=ItemStatText(d).size();
@@ -1451,13 +1449,14 @@ static int LogicTest(){
 }
 int main(int argc,char** argv){
   for(int i=1;i<argc;i++) if(string(argv[i])=="--logictest") return LogicTest();
+  for(int i=1;i+2<argc;i++) if(string(argv[i])=="--mapdump") return MapDump(atoi(argv[i+1]),atoi(argv[i+2]));
   for(int i=1;i<argc;i++) if(string(argv[i])=="--autotest"&&i+1<argc){ autotest=true; autodir=argv[i+1]; }
   // raylib segfaults if macOS gives us no display (screen asleep/locked): bail out cleanly instead
   if(!glfwInit()||!glfwGetPrimaryMonitor()){ fprintf(stderr,"VOIDHAUL: no display available (is the screen asleep or locked?)\n"); return 2; }
   SetConfigFlags(FLAG_WINDOW_RESIZABLE|FLAG_VSYNC_HINT|(autotest?FLAG_WINDOW_HIDDEN:0));
   InitWindow(VW*2,VH*2,"VOIDHAUL");
   SetWindowMinSize(VW,VH); SetExitKey(KEY_NULL); SetTargetFPS(60);
-  BuildData(); BuildArt(); BuildPeople(); LoadSettings(); R3D_Init();
+  BuildData(); BuildArt(); PXA_Build(); BuildPeople(); LoadSettings(); R3D_Init();
   target=LoadRenderTexture(VW,VH); SetTextureFilter(target.texture,TEXTURE_FILTER_POINT);
   for(auto& s:STARS){ s.x=(float)frng.range(0,VW); s.y=(float)frng.range(0,VH); s.s=(float)frng.range(4,60); s.b=(float)frng.range(60,230); }
   while(!WindowShouldClose()){
@@ -1476,6 +1475,7 @@ int main(int argc,char** argv){
         if(hx>=0&&!InB(hx,hy)) hx=hy=-1; }
       if(R3D_On()&&ov==OV_NONE) R3D_Input(MV.x>=0&&MV.x<VIEW_W&&MV.y>=0&&MV.y<VIEW_H?WHEEL:0);
       UpdateTurns(dt);
+      if(!R3D_On()&&!U.empty()){ ComputePathPreview(); PX_Render(); }
       if(R3D_On()&&!U.empty()){ ComputePathPreview(); R3D_Render((int)std::max(1.f,sc),hx,hy,PV3,PV3ok,TGT.on,TGT.range,ov==OV_NONE); }
     }
     BeginTextureMode(target);
@@ -1506,6 +1506,7 @@ int main(int argc,char** argv){
     EndTextureMode();
     BeginDrawing(); ClearBackground(BLACK);
     if(gs==GS_MISSION&&R3D_On()&&!U.empty()) R3D_DrawToScreen({offX,offY,VIEW_W*sc,VIEW_H*sc});
+    if(gs==GS_MISSION&&!R3D_On()&&!U.empty()&&PXRT.id) DrawTexturePro(PXRT.texture,{0,0,(float)PXRT.texture.width,-(float)PXRT.texture.height},{offX,offY,VIEW_W*sc,VIEW_H*sc},{0,0},0,WHITE);
     DrawTexturePro(target.texture,{0,0,(float)VW,-(float)VH},{offX,offY,VW*sc,VH*sc},{0,0},0,WHITE);
     // CRT post: scanlines + vignette
     for(int y=(int)offY;y<offY+VH*sc;y+=(int)std::max(2.f,sc)) DrawRectangle((int)offX,y,(int)(VW*sc),1,ColorAlpha(BLACK,0.16f));

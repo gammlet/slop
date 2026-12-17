@@ -134,8 +134,14 @@ inline void EatClick(){ LCLK=false; RCLK=false; }
 
 // ---------------------------------------------------------------- world
 enum Tile:uint8_t{T_SPACE,T_FLOOR,T_GRATE,T_WALL,T_DOOR,T_DOOR_OPEN,T_DOOR_LOCKED,T_WINDOW,T_WINDOW_BROKEN,T_VENT,T_WATER,T_AIRLOCK,T_AIRLOCK_OPEN,T_EXTRACT,T_RUBBLE,T_SHUTTER};
-enum Prop:uint8_t{PR_NONE,PR_CRATE,PR_BARREL,PR_GAS,PR_TERMINAL,PR_GENERATOR,PR_LOCKER,PR_MEDST,PR_PIPE,PR_TABLE,PR_CORE,PR_CORPSE,PR_LOOT,PR_MINE,PR_COVER};
-struct Cell{ uint8_t t=T_SPACE,p=0,ps=0,fire=0,gas=0,smoke=0,decal=0,elec=0,var=0; bool seen=false,vis=false; int16_t room=-1; };
+enum Prop:uint8_t{PR_NONE,PR_CRATE,PR_BARREL,PR_GAS,PR_TERMINAL,PR_GENERATOR,PR_LOCKER,PR_MEDST,PR_PIPE,PR_TABLE,PR_CORE,PR_CORPSE,PR_LOOT,PR_MINE,PR_COVER,
+  PR_BUNK,PR_CONSOLE,PR_SHELF,PR_TANK,PR_PLANTER,PR_MACHINE,PR_BENCH,PR_COUNT};
+// room themes: set per room by GenMission, read by both renderers for floor/wall style
+enum RoomTheme:uint8_t{RT_HALL,RT_QUARTERS,RT_MESS,RT_CARGO,RT_MEDBAY,RT_LAB,RT_ENGINE,RT_BRIDGE,RT_ARMORY,RT_HYDRO,RT_COUNT};
+// non-blocking floor decoration (Cell.deco); purely visual
+enum Deco:uint8_t{DC_NONE,DC_RUG,DC_HAZARD,DC_CABLE,DC_DRAIN,DC_PAPERS,DC_BONES,DC_OIL,DC_ARROW,DC_GRILLE,DC_LIGHTSTRIP,DC_CRACKS,DC_SEAT,DC_COUNT};
+extern const char* RT_NAME[RT_COUNT];
+struct Cell{ uint8_t t=T_SPACE,p=0,ps=0,fire=0,gas=0,smoke=0,decal=0,elec=0,var=0,rt=0,deco=0; bool seen=false,vis=false; int16_t room=-1; };
 extern Cell M[MW*MH];
 inline bool InB(int x,int y){ return x>=0&&y>=0&&x<MW&&y<MH; }
 inline Cell& At(int x,int y){ return M[y*MW+x]; }
@@ -268,6 +274,13 @@ void MissionComplete(bool success);
 // people.cpp
 void LookInfo(int id,int* map,Color* skin,Color* hair,Color* eye,Color* glow,Color* cloth,bool* mask);
 // render3d.cpp - low-poly 3D mission view
+// high-res pixel world art (pixhd.cpp). Drawn inside a 2x zoomed Camera2D: world units are the
+// usual 16 per tile, but every tile is painted from 32x32 source pixels.
+void PXA_Build();
+void PXA_Tile(int x,int y,float px,float py,Color shade);   // floor/wall/door/etc for cell (x,y), autotiled from neighbours
+void PXA_Deco(int x,int y,float px,float py,Color shade);   // Cell.deco + environment floor dressing (drawn after tiles)
+void PXA_Prop(int x,int y,float px,float py,Color shade);   // Cell.p (all props incl. furniture), may overhang upwards
+void PXA_WallTop(int x,int y,float px,float py,Color shade);// optional pass after props: wall caps/overhangs for depth
 bool R3D_On(); void R3D_Set(bool v); void R3D_Init();
 void R3D_Input(float wheel); void R3D_RotateMove(int& dx,int& dy);
 void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,const vector<bool>& pathOk,bool tgtOn,int tgtRange,bool showHover);
