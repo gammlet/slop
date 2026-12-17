@@ -1,0 +1,8 @@
+.DS_Store
+build/
+voidhaul
+Voidhaul.app/
+shots/
+settings.txt
+*.o
+*.a
