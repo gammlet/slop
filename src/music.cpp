@@ -410,3 +410,10 @@ bool SFX_RenderWav(const char* path){
   for(auto& x:buf) x=Clamp(x,-1,1);
   Wave w{}; w.frameCount=n; w.sampleRate=SR; w.sampleSize=32; w.channels=2; w.data=RL_MALLOC(buf.size()*sizeof(float)); memcpy(w.data,buf.data(),buf.size()*sizeof(float)); WaveFormat(&w,SR,16,2);
   ExportWave(w,path); UnloadWave(w); return quiet==0; }
+
+// offline capture (trailer recording): run the real mixer on the game thread, no audio device needed
+void MUS_Capture(float* out,int frames){ Callback(out,(unsigned int)frames); }
+void MUS_Reset(){ playing=-1; wantCtx=-1; fading=false; }
+bool MUS_SaveWav(const float* stereo,int frames,const char* path){
+  Wave w{}; w.frameCount=frames; w.sampleRate=SR; w.sampleSize=32; w.channels=2; w.data=RL_MALLOC((size_t)frames*2*sizeof(float)); memcpy(w.data,stereo,(size_t)frames*2*sizeof(float)); WaveFormat(&w,SR,16,2);
+  bool ok=ExportWave(w,path); UnloadWave(w); return ok; }

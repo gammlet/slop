@@ -694,8 +694,15 @@ struct LightC{ Vector3 p; Vector3 c; float r; };
 static vector<LightC> LIGHTS;
 static void AddLight(Vector3 p,Vector3 c,float r){ LIGHTS.push_back({p,c,r}); }
 
+// cinematic camera override (trailer): free camera, full 640x360 frame, fixed timestep
+static bool cine=false; static Vector3 cinePos{0,5,5}, cineTgt{0,0,0}; static float cineFov=40, fixedDt=0;
+void R3D_Cine(bool on,Vector3 pos,Vector3 tgt,float fov){ cine=on; cinePos=pos; cineTgt=tgt; cineFov=fov; }
+void R3D_FixedDt(float dt){ fixedDt=dt; }
 static void UpdateCamera3D(float dt){
   if(U.empty()) return;
+  if(cine){ float sx=SHAKE>0?(GetRandomValue(-100,100)/100.f)*std::min(SHAKE,8.f)*0.012f:0, sy=SHAKE>0?(GetRandomValue(-100,100)/100.f)*std::min(SHAKE,8.f)*0.012f:0;
+    camTgt=cineTgt; CAM.target={cineTgt.x+sx,cineTgt.y+sy,cineTgt.z}; CAM.position={cinePos.x+sx,cinePos.y+sy,cinePos.z};
+    CAM.up={0,1,0}; CAM.fovy=cineFov; CAM.projection=CAMERA_PERSPECTIVE; return; }
   Vector3 t{U[0].dx+0.5f,0.3f,U[0].dy+0.5f};
   if(fabsf(t.x-camTgt.x)+fabsf(t.z-camTgt.z)>12){ camTgt.x=t.x; camTgt.z=t.z; }
   camTgt.x+=(t.x-camTgt.x)*std::min(1.f,dt*6); camTgt.y=t.y; camTgt.z+=(t.z-camTgt.z)*std::min(1.f,dt*6);
@@ -721,14 +728,16 @@ void R3D_RotateMove(int& dx,int& dy){
 
 void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,const vector<bool>& pathOk,bool tgtOn,int tgtRange,bool showHover){
   if(!ready) R3D_Init();
-  float dt=GetFrameTime(); TT+=dt;
-  scale=std::max(PS1_RES,std::min(4,scale)); // render near native resolution for clean edges
-  if(rtScale!=scale){ if(rtScale) UnloadRenderTexture(RT); RT=LoadRenderTexture(VIEW_W*scale,VIEW_H*scale); SetTextureFilter(RT.texture,TEXTURE_FILTER_POINT); rtScale=scale; }
+  float dt=fixedDt>0?fixedDt:GetFrameTime(); TT+=dt;
+  scale= cine? std::max(1,std::min(4,scale)) : std::max(PS1_RES,std::min(4,scale)); // render near native resolution for clean edges
+  static int rtW=0; int rw= cine?VW:VIEW_W, rh= cine?VH:VIEW_H;
+  if(rtScale!=scale||rtW!=rw){ if(rtScale) UnloadRenderTexture(RT); RT=LoadRenderTexture(rw*scale,rh*scale); SetTextureFilter(RT.texture,TEXTURE_FILTER_POINT); rtScale=scale; rtW=rw; }
   if(UYAW.size()<U.size()){ UYAW.resize(U.size(),0); UWALK.resize(U.size(),0); }
   UpdateCamera3D(dt);
   // lights
   LIGHTS.clear();
   Unit& p=U[0]; float R=(float)pc.st[ST_SIGHT]+1; if(!MS.lights) R=std::max(3.f,R-3);
+  if(cine){ Color lc=EL().lamp; AddLight({cineTgt.x,1.8f,cineTgt.z},{0.35f+lc.r/255.f*0.3f,0.33f+lc.g/255.f*0.3f,0.32f+lc.b/255.f*0.3f},9.f); }
   { Color lc=EL().lamp; AddLight({p.dx+0.5f,1.4f,p.dy+0.5f},{0.55f+lc.r/255.f*0.45f,0.5f+lc.g/255.f*0.4f,0.45f+lc.b/255.f*0.35f},R*0.9f); }
   int cx0=(int)camTgt.x, cz0=(int)camTgt.z; const int RAD=17;
   int x0=std::max(0,cx0-RAD), x1=std::min(MW-1,cx0+RAD), y0=std::max(0,cz0-RAD), y1=std::min(MH-1,cz0+RAD);
@@ -746,8 +755,8 @@ void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,c
   // render
   BeginTextureMode(RT);
   ClearBackground({3,4,7,255});
-  { const EnvLook& E0=EL(); DrawRectangleGradientV(0,0,VIEW_W*scale,VIEW_H*scale,{(unsigned char)(E0.fog.r/2),(unsigned char)(E0.fog.g/2),(unsigned char)(E0.fog.b/2),255},{2,3,6,255}); }
-  { int W=VIEW_W*scale, H=VIEW_H*scale; for(int i=0;i<260;i++){ uint32_t h=Hash(i*7+1,i*13+5); float sx=fmodf((h%4000)/4000.f*W*2+camYaw*W*0.3f,(float)W*2)-W*0.5f, sy=fmodf(((h>>12)%3000)/3000.f*H*1.5f+camPitch*H*0.4f,(float)H*1.5f)-H*0.25f;
+  { const EnvLook& E0=EL(); DrawRectangleGradientV(0,0,rw*scale,rh*scale,{(unsigned char)(E0.fog.r/2),(unsigned char)(E0.fog.g/2),(unsigned char)(E0.fog.b/2),255},{2,3,6,255}); }
+  { int W=rw*scale, H=rh*scale; for(int i=0;i<260;i++){ uint32_t h=Hash(i*7+1,i*13+5); float sx=fmodf((h%4000)/4000.f*W*2+camYaw*W*0.3f,(float)W*2)-W*0.5f, sy=fmodf(((h>>12)%3000)/3000.f*H*1.5f+camPitch*H*0.4f,(float)H*1.5f)-H*0.25f;
       unsigned char b=(unsigned char)(70+h%150*(0.7f+0.3f*sinf(TT*1.3f+i))); DrawRectangle((int)sx,(int)sy,scale>2?2:1,scale>2?2:1,{b,b,(unsigned char)std::min(255,b+30),255}); } }
   rlSetClipPlanes(0.5,90.0); // default near plane (0.01) wastes almost all depth precision
   BeginMode3D(CAM);
@@ -757,7 +766,7 @@ void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,c
   Vector3 amb= MS.lights? E.amb : Vector3{E.amb.x*0.4f,E.amb.y*0.4f,E.amb.z*0.45f};
   { Vector2 sr{0.f,0.f}; SetShaderValue(SH,locSnap,&sr,SHADER_UNIFORM_VEC2);
     Vector3 fc{E.fog.r/255.f,E.fog.g/255.f,E.fog.b/255.f}; SetShaderValue(SH,locFog,&fc,SHADER_UNIFORM_VEC3);
-    Vector2 fr{E.fogNear+camDist-9,E.fogFar+camDist-9}; SetShaderValue(SH,locFogR,&fr,SHADER_UNIFORM_VEC2); }
+    float fd= cine? Vector3Distance(cinePos,cineTgt) : camDist; Vector2 fr{E.fogNear+fd-9,E.fogFar+fd-9}; SetShaderValue(SH,locFogR,&fr,SHADER_UNIFORM_VEC2); }
   SetShaderValue(SH,locSun,&sun,SHADER_UNIFORM_VEC3); SetShaderValue(SH,locAmb,&amb,SHADER_UNIFORM_VEC3);
   int n=(int)LIGHTS.size(); SetShaderValue(SH,locN,&n,SHADER_UNIFORM_INT);
   { float lp[48]={},lc[48]={},lr[16]={}; for(int i=0;i<n;i++){ lp[i*3]=LIGHTS[i].p.x; lp[i*3+1]=LIGHTS[i].p.y; lp[i*3+2]=LIGHTS[i].p.z; lc[i*3]=LIGHTS[i].c.x; lc[i*3+1]=LIGHTS[i].c.y; lc[i*3+2]=LIGHTS[i].c.z; lr[i]=LIGHTS[i].r; }
@@ -775,7 +784,8 @@ void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,c
     float em= PASS==K_EMIT?1.0f:0.f; rlDrawRenderBatchActive(); SetShaderValue(SH,locEmit,&em,SHADER_UNIFORM_FLOAT);
     if(PASS==K_TRANS){ rlDrawRenderBatchActive(); rlDisableDepthMask(); }
     for(int y=y0;y<=y1;y++) for(int x=x0;x<=x1;x++){ const Cell& c=At(x,y); if(!c.seen||c.t==T_SPACE) continue;
-      if(c.vis){ float d=sqrtf((float)((x-p.x)*(x-p.x)+(y-p.y)*(y-p.y)))/std::max(1.f,R); curVis=std::max(0.45f,1-0.45f*powf(d,1.6f)); } else curVis=0.28f;
+      if(cine){ float d=sqrtf((x+0.5f-camTgt.x)*(x+0.5f-camTgt.x)+(y+0.5f-camTgt.z)*(y+0.5f-camTgt.z))/11.f; curVis=std::max(0.35f,1-0.6f*powf(d,1.6f)); }
+      else if(c.vis){ float d=sqrtf((float)((x-p.x)*(x-p.x)+(y-p.y)*(y-p.y)))/std::max(1.f,R); curVis=std::max(0.45f,1-0.45f*powf(d,1.6f)); } else curVis=0.28f;
       NearD=sqrtf((x+0.5f-camTgt.x)*(x+0.5f-camTgt.x)+(y+0.5f-camTgt.z)*(y+0.5f-camTgt.z));
       DrawTile(x,y); DrawProp(x,y); DrawHazards(x,y); }
     NearD=0;

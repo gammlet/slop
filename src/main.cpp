@@ -34,6 +34,7 @@ static int lvlChoices[3]; static bool lvlRolled=false;
 static int crRace=0, crCls=0, crSub=0; static string crName="Vesk Halloran"; static bool nameActive=false;
 static int hoverInfo=-1; // create screen hover
 static bool autotest=false; static string autodir;
+static bool trailerOn=false, wantTrailer=false, introSeen=false;
 static struct Star{ float x,y,s,b; } STARS[220];
 static int codexReturn=GS_MENU;
 static int resultCredits=0, resultXP=0; static bool resultOK=false;
@@ -49,8 +50,8 @@ static string SavePath(){
 #endif
 }
 static string SettingsPath(){ string p=SavePath(); size_t k=p.find_last_of("/\\"); return (k==string::npos?string(""):p.substr(0,k+1))+"settings.txt"; }
-static void SaveSettings(){ FILE* f=fopen(SettingsPath().c_str(),"w"); if(!f) return; fprintf(f,"view3d %d\nmusic %d\nsfx %d\n",R3D_On()?1:0,(int)lroundf(MUS_Volume()*100),(int)lroundf(SFX_Volume()*100)); fclose(f); }
-static void LoadSettings(){ R3D_Set(true); FILE* f=fopen(SettingsPath().c_str(),"r"); if(!f) return; char k[32]; int v; while(fscanf(f,"%31s %d",k,&v)==2) { if(string(k)=="view3d") R3D_Set(v!=0); if(string(k)=="music") MUS_SetVolume(v/100.f); if(string(k)=="sfx") SFX_SetVolume(v/100.f); } fclose(f); }
+static void SaveSettings(){ FILE* f=fopen(SettingsPath().c_str(),"w"); if(!f) return; fprintf(f,"view3d %d\nmusic %d\nsfx %d\nintro %d\n",R3D_On()?1:0,(int)lroundf(MUS_Volume()*100),(int)lroundf(SFX_Volume()*100),introSeen?1:0); fclose(f); }
+static void LoadSettings(){ R3D_Set(true); FILE* f=fopen(SettingsPath().c_str(),"r"); if(!f) return; char k[32]; int v; while(fscanf(f,"%31s %d",k,&v)==2) { if(string(k)=="view3d") R3D_Set(v!=0); if(string(k)=="music") MUS_SetVolume(v/100.f); if(string(k)=="sfx") SFX_SetVolume(v/100.f); if(string(k)=="intro") introSeen=v!=0; } fclose(f); }
 static bool SaveExists(){ std::ifstream f(SavePath()); return f.good(); }
 
 // ================================================================ sector
@@ -159,6 +160,7 @@ static void Deploy(){
   Log(MS.type==0?"Objective: recover the data core, then reach extraction.":MS.type==1?"Objective: purge all hostiles, then extract.":"Objective: kill the commander, then extract.",P::gold);
 }
 void MissionComplete(bool ok){
+  if(trailerOn) return;
   pc.hp=std::max(1,U[0].hp); resultOK=ok; resultCredits=0; resultXP=MS.xpGained;
   for(int b=0;b<B_COUNT;b++){ pc.buff[b]=0; pc.buffT[b]=0; }
   Node& n=NODES[pc.node];
@@ -168,7 +170,7 @@ void MissionComplete(bool ok){
     if(n.type==N_GATE){ pc.sector++; if(pc.sector>3){ gs=GS_VICTORY; std::remove(SavePath().c_str()); return; } GenSector(); pc.node=0; } }
   pc.shopSeed++; Recalc(); gs=GS_RESULT; ov=OV_NONE;
 }
-void GameOver(const string& cause){ if(gs==GS_GAMEOVER) return; deathCause=cause; gs=GS_GAMEOVER; ov=OV_NONE; std::remove(SavePath().c_str()); }
+void GameOver(const string& cause){ if(gs==GS_GAMEOVER||trailerOn) return; deathCause=cause; gs=GS_GAMEOVER; ov=OV_NONE; std::remove(SavePath().c_str()); }
 void OpenTerminal(int x,int y){ termX=x; termY=y; ov=OV_TERM; }
 void OpenLoot(int x,int y){ lootX=x; lootY=y; ov=OV_LOOT; }
 
@@ -310,6 +312,7 @@ static void ScreenMenu(){
   if(Btn({40,y,170,22},"New captain")){ gs=GS_CREATE; } y+=28;
   if(Btn({40,y,170,22},"Continue",has)){ if(LoadGame()){ gs=GS_SHIP; Msg("Welcome back, Captain."); } } y+=28;
   if(Btn({40,y,170,22},"Codex")){ gs=GS_CODEX; codexScroll=0; codexReturn=GS_MENU; } y+=28;
+  if(Btn({40,y,170,22},"Watch trailer")) wantTrailer=true; y+=28;
   if(Btn({40,y,170,22},"Quit")){ CloseWindow(); exit(0); }
   TxWrap(LORE_MAIN,250,210,370,P::faint,11);
   Tx(std::to_string(ITEMS.size())+" items  /  6 races  /  5 classes, 10 subclasses",40,336,P::faint);
@@ -1340,6 +1343,7 @@ static void Shot(const string& name){
   ExportImage(img,(autodir+"/"+name).c_str()); UnloadImage(img);
 }
 #include "talk.inc"
+#include "trailer.inc"
 static int AF=0;
 static void AutoStep(){
   AF++;
@@ -1483,16 +1487,21 @@ int main(int argc,char** argv){
       bool sok=SFX_RenderWav((string(argv[i+1])+"/sfx_all.wav").c_str()); return (bad||!sok)?1:0; }
   for(int i=1;i+2<argc;i++) if(string(argv[i])=="--mapdump") return MapDump(atoi(argv[i+1]),atoi(argv[i+2]));
   for(int i=1;i<argc;i++) if(string(argv[i])=="--autotest"&&i+1<argc){ autotest=true; autodir=argv[i+1]; }
+  string recDir; for(int i=1;i+1<argc;i++) if(string(argv[i])=="--record-trailer") recDir=argv[i+1];
+  bool forceTrailer=false; for(int i=1;i<argc;i++) if(string(argv[i])=="--trailer") forceTrailer=true;
   // raylib segfaults if macOS gives us no display (screen asleep/locked): bail out cleanly instead
   if(!glfwInit()||!glfwGetPrimaryMonitor()){ fprintf(stderr,"VOIDHAUL: no display available (is the screen asleep or locked?)\n"); return 2; }
-  SetConfigFlags(FLAG_WINDOW_RESIZABLE|FLAG_VSYNC_HINT|(autotest?FLAG_WINDOW_HIDDEN:0));
+  SetConfigFlags(FLAG_WINDOW_RESIZABLE|FLAG_VSYNC_HINT|((autotest||!recDir.empty())?FLAG_WINDOW_HIDDEN:0));
   InitWindow(VW*2,VH*2,"VOIDHAUL");
   SetWindowMinSize(VW,VH); SetExitKey(KEY_NULL); SetTargetFPS(60);
-  if(!autotest) MUS_Init();
+  if(!autotest&&recDir.empty()) MUS_Init();
   BuildData(); BuildArt(); PXA_Build(); BuildPeople(); LoadSettings(); R3D_Init();
   target=LoadRenderTexture(VW,VH); SetTextureFilter(target.texture,TEXTURE_FILTER_POINT);
   for(auto& s:STARS){ s.x=(float)frng.range(0,VW); s.y=(float)frng.range(0,VH); s.s=(float)frng.range(4,60); s.b=(float)frng.range(60,230); }
+  if(!recDir.empty()){ RunTrailer(true,recDir); CloseWindow(); return 0; }
+  if(!autotest&&(forceTrailer||!introSeen)) wantTrailer=true;
   while(!WindowShouldClose()){
+    if(wantTrailer){ wantTrailer=false; RunTrailer(false); if(!introSeen){ introSeen=true; SaveSettings(); } continue; }
     float dt=std::min(GetFrameTime(),0.05f); if(autotest) dt=1/30.f; T+=dt;
     int W=GetScreenWidth(), H=GetScreenHeight(); float sc=std::min((float)W/VW,(float)H/VH); if(sc>=1) sc=floorf(sc);
     float offX=(W-VW*sc)/2, offY=(H-VH*sc)/2;

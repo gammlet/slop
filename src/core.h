@@ -286,6 +286,7 @@ bool MUS_RenderWav(int ctx,float seconds,const char* path,float* peak,float* rms
 void SFX_Play(int id,float vol=1,float pan=0,float pitch=1,int count=1);
 void SFX_At(int id,int x,int y,int count=1,float pitch=1);   // positional, relative to the player
 void SFX_SetVolume(float v); float SFX_Volume(); bool SFX_RenderWav(const char* path);
+void MUS_Capture(float* out,int frames); void MUS_Reset(); bool MUS_SaveWav(const float* stereo,int frames,const char* path);
 // high-res pixel world art (pixhd.cpp). Drawn inside a 2x zoomed Camera2D: world units are the
 // usual 16 per tile, but every tile is painted from 32x32 source pixels.
 void PXA_Build();
@@ -297,6 +298,7 @@ bool R3D_On(); void R3D_Set(bool v); void R3D_Init();
 void R3D_Input(float wheel); void R3D_RotateMove(int& dx,int& dy);
 void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,const vector<bool>& pathOk,bool tgtOn,int tgtRange,bool showHover);
 void R3D_DrawToScreen(Rectangle dst); Vector2 R3D_Project(Vector3 w,bool* onScreen); bool R3D_Pick(Vector2 mv,int& tx,int& ty);
+void R3D_Cine(bool on,Vector3 pos,Vector3 tgt,float fov); void R3D_FixedDt(float dt);
 float R3D_UnitTop(int i); void R3D_Turn(int d); void R3D_Zoom(float d); Image R3D_Snapshot();
 
 // ---------------------------------------------------------------- cybernetics

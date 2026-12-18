@@ -21,7 +21,7 @@ $(RAYLIB)/libraylib.a:
 build/%.o: src/%.cpp src/core.h | build
 	$(CXX) $(CXXFLAGS) $(INC) -c $< -o $@
 
-build/main.o: src/talk.inc
+build/main.o: src/talk.inc src/trailer.inc
 build/render3d.o: src/chars3d.inc
 
 build:
@@ -35,6 +35,13 @@ app: voidhaul
 	mkdir -p Voidhaul.app/Contents/MacOS
 	cp voidhaul Voidhaul.app/Contents/MacOS/Voidhaul
 	printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Voidhaul</string><key>CFBundleIdentifier</key><string>com.example.voidhaul</string><key>CFBundleName</key><string>Voidhaul</string><key>NSHighResolutionCapable</key><true/></dict></plist>\n' > Voidhaul.app/Contents/Info.plist
+
+# render the in-game trailer to build/voidhaul_trailer.mp4 (frames + audio captured offline, encoded with AVFoundation)
+trailer: voidhaul
+	rm -rf build/trailer && mkdir -p build/trailer
+	./voidhaul --record-trailer build/trailer
+	swiftc -O tools/encode_trailer.swift -o build/encode_trailer
+	./build/encode_trailer build/trailer build/trailer/audio.wav build/voidhaul_trailer.mp4 30
 
 clean:
 	rm -rf build voidhaul Voidhaul.app
