@@ -16,7 +16,32 @@ static string Name(int i){ return i==0? string("You") : ENEMIES[U[i].def].name; 
 // ================================================================ stats
 const ItemDef* Weapon(){ int id=pc.eq[pc.aw==0?EQ_W1:EQ_W2].id; return id>=0? &ITEMS[id] : nullptr; }
 Inst& WeaponInst(){ return pc.eq[pc.aw==0?EQ_W1:EQ_W2]; }
-int SkillOf(int slot){ return slot==0? CLASSES[pc.cls].skill : CLASSES[pc.cls].sub[pc.sub].skill; }
+// ---------------------------------------------------------------- talents
+const TNode& TNodeOf(int tree,int idx){ return tree==0? CTREE[pc.cls][idx] : STREE[pc.cls][pc.sub][idx]; }
+int& TRank(int tree,int idx){ return tree==0? pc.tr[idx] : pc.sr[idx]; }
+int TreeSpent(int tree){ int n=0, N=tree==0?CT_N:ST_N; for(int i=0;i<N;i++) n+=TRank(tree,i); return n; }
+bool TalentCanBuy(int tree,int idx,string* why){
+  int N=tree==0?CT_N:ST_N, tiers=tree==0?4:3; if(idx<0||idx>=N){ if(why) *why=""; return false; }
+  const TNode& n=TNodeOf(tree,idx); int tier=idx%tiers;
+  if(TRank(tree,idx)>=n.maxr){ if(why) *why="Fully learned."; return false; }
+  if(tier>0&&TRank(tree,idx-1)<=0){ if(why) *why="Learn "+string(TNodeOf(tree,idx-1).name)+" first."; return false; }
+  int need= tree==0? 2*tier : tier; if(TreeSpent(tree)<need){ if(why) *why="Spend "+std::to_string(need)+" points in this tree first."; return false; }
+  if((tree==0?pc.tp:pc.sp)<=0){ if(why) *why= tree==0?"No class points left.":"No subclass points left."; return false; }
+  if(why) *why=""; return true; }
+bool TalentBuy(int tree,int idx){ if(!TalentCanBuy(tree,idx)) return false; TRank(tree,idx)++; (tree==0?pc.tp:pc.sp)--; Recalc(); return true; }
+static int SkillMod(int sk,int f){ int v=0;
+  for(int t=0;t<2;t++){ int N=t==0?CT_N:ST_N; for(int i=0;i<N;i++){ int r=TRank(t,i); if(!r) continue; const TNode& n=TNodeOf(t,i); if(n.kind!=TN_UP||n.arg!=sk) continue;
+      v+=r*(f==0?n.cdm:f==1?n.apm:f==2?n.rngm:n.powm); } }
+  return v; }
+int SkillAP(int sk){ int a=SKILLS[sk].ap; if(sk==SK_AIMED||sk==SK_RICOCHET||sk==SK_KILLSHOT){ const ItemDef* w=Weapon(); a=(w?w->ap:1)+(sk==SK_AIMED?1:sk==SK_KILLSHOT?2:1); } return std::max(0,a+SkillMod(sk,1)); }
+int SkillCD(int sk){ return std::max(1,SKILLS[sk].cd+SkillMod(sk,0)-(pc.perk[P_COOLDOWN]?1:0)); }
+int SkillRange(int sk){ return SKILLS[sk].range+SkillMod(sk,2); }
+float SkillPow(int sk){ return 1+SkillMod(sk,3)/100.f; }
+int SkillSlots(){ int n=2; for(int t=0;t<2;t++){ int N=t==0?CT_N:ST_N; for(int i=0;i<N;i++) if(TRank(t,i)&&TNodeOf(t,i).kind==TN_SKILL) n++; } return std::min(n,SKILL_SLOTS); }
+int SkillOf(int slot){
+  if(slot==0) return CLASSES[pc.cls].skill; if(slot==1) return CLASSES[pc.cls].sub[pc.sub].skill;
+  int k=2; for(int t=0;t<2;t++){ int N=t==0?CT_N:ST_N; for(int i=0;i<N;i++) if(TRank(t,i)&&TNodeOf(t,i).kind==TN_SKILL){ if(k==slot) return TNodeOf(t,i).arg; k++; } }
+  return SK_NONE; }
 int XPNeed(){ return 50+pc.lvl*50; }
 
 void Recalc(){
@@ -29,6 +54,8 @@ void Recalc(){
   fl[ST_HP]+=(pc.lvl-1)*4; fl[ST_ACC]+=(pc.lvl-1)*2;
   for(int i=0;i<P_COUNT;i++) pc.perk[i]=false;
   for(int p:r.perks) pc.perk[p]=true; if(s.perk) pc.perk[s.perk]=true;
+  for(int t=0;t<2;t++){ int N=t==0?CT_N:ST_N; for(int i=0;i<N;i++){ int rk=TRank(t,i); if(!rk) continue; const TNode& n=TNodeOf(t,i);
+      if(n.kind==TN_STAT) fl[n.arg]+=n.v*rk; else if(n.kind==TN_PERK) pc.perk[n.arg]=true; } }
   for(int e=0;e<EQ_COUNT;e++){
     if(pc.eq[e].id<0) continue; if((e==EQ_W1&&pc.aw!=0)||(e==EQ_W2&&pc.aw!=1)) continue;
     const ItemDef& d=ITEMS[pc.eq[e].id];
@@ -46,7 +73,8 @@ void Recalc(){
 void GainXP(int x){
   if(RACES[pc.race].name=="Driftborn") x=x*115/100;
   pc.xp+=x; MS.xpGained+=x;
-  while(pc.xp>=XPNeed()){ pc.xp-=XPNeed(); pc.lvl++; pc.pendingLevels++; Log("LEVEL UP! You are now level "+std::to_string(pc.lvl)+".",P::gold); }
+  while(pc.xp>=XPNeed()){ pc.xp-=XPNeed(); pc.lvl++; pc.pendingLevels++; pc.tp++; if(pc.lvl%2==1) pc.sp++;
+    Log("LEVEL UP! Level "+std::to_string(pc.lvl)+": +1 class talent point"+(pc.lvl%2==1?string(", +1 subclass point"):string(""))+". Press K for talents.",P::gold); }
 }
 bool PackAdd(Inst it){
   if(it.id<0) return false; const ItemDef& d=ITEMS[it.id];
@@ -316,7 +344,7 @@ void StartPlayerTurn(){
   if(pc.perk[P_REGEN]&&p.hp<p.maxhp) p.hp++;
   if(pc.buff[B_REGEN]) p.hp=std::min(p.maxhp,p.hp+pc.buff[B_REGEN]);
   pc.hp=p.hp;
-  for(int i=0;i<2;i++) if(pc.cd[i]>0) pc.cd[i]--;
+  for(int i=0;i<SKILL_SLOTS;i++) if(pc.cd[i]>0) pc.cd[i]--;
   for(int i=0;i<4;i++) if(pc.ccd[i]>0) pc.ccd[i]--;
   bool ch=false; for(int b=0;b<B_COUNT;b++) if(pc.buffT[b]>0){ pc.buffT[b]--; if(pc.buffT[b]==0){ pc.buff[b]=0; ch=true; } }
   if(ch) Recalc();
@@ -580,19 +608,20 @@ void UseItemAt(int idx,int tx,int ty){
 
 // ================================================================ skills
 bool UseSkill(int slot,int tx,int ty){
-  int sk=SkillOf(slot); const SkillDef& s=SKILLS[sk]; Unit& p=U[0];
+  if(slot<0||slot>=SkillSlots()) return false;
+  int sk=SkillOf(slot); if(sk==SK_NONE) return false; const SkillDef& s=SKILLS[sk]; Unit& p=U[0];
   if(pc.cd[slot]>0){ Log(string(s.name)+" is recharging.",P::acc); return false; }
-  int apc=s.ap; if(sk==SK_AIMED){ const ItemDef* w=Weapon(); apc=(w?w->ap:1)+1; }
+  int apc=SkillAP(sk); const int rg=SkillRange(sk); const float pw=SkillPow(sk);
   if(p.ap<apc){ Log("Not enough AP.",P::acc); return false; }
   int d=Dist(p.x,p.y,tx,ty); int o=UnitAt(tx,ty); bool vis=InB(tx,ty)&&At(tx,ty).vis;
   bool ok=true;
   switch(sk){
     case SK_CHARGE: {
-      if(!IsHostile(o)||!vis||d>s.range){ Log("Pick a visible enemy within 4.",P::acc); return false; }
+      if(!IsHostile(o)||!vis||d>rg){ Log("Pick a visible enemy within 4.",P::acc); return false; }
       auto l=Line(p.x,p.y,tx,ty);
       for(size_t k=1;k+1<l.size();k++){ int cx=l[k].first, cy=l[k].second; if(!Walkable(cx,cy,&p,false)||UnitAt(cx,cy)>=0) { Log("The charge path is blocked.",P::acc); return false; } }
       for(size_t k=1;k+1<l.size();k++){ p.x=l[k].first; p.y=l[k].second; }
-      int dmg=(int)(rng.range(6,10)*(1+pc.st[ST_MDMG]/100.f)*1.5f);
+      int dmg=(int)(rng.range(6,10)*(1+pc.st[ST_MDMG]/100.f)*1.5f*pw);
       Log("You slam into the "+ENEMIES[U[o].def].name+"!",P::acc); SHAKE+=6;
       DamageUnit(o,dmg,DT_KIN,0,false,true); if(U[o].alive){ U[o].stun=1; Shove(0,o,2); }
       Alert(p.x,p.y,6); break; }
@@ -601,14 +630,14 @@ bool UseSkill(int slot,int tx,int ty){
     case SK_AIMED: {
       const ItemDef* w=Weapon(); if(!w||w->melee){ Log("Aimed Shot needs a ranged weapon.",P::acc); return false; }
       if(!IsHostile(o)||!vis||!LOS(p.x,p.y,tx,ty)){ Log("Pick a visible enemy.",P::acc); return false; }
-      p.ap-=1; DoAttack(0,tx,ty,35,true,1,false); apc=0; break; }
+      DoAttack(0,tx,ty,35,true,pw,true); break; }
     case SK_OVERWATCH: p.ow=1; Log("You settle into overwatch.",P::gold); break;
     case SK_FAN: {
       const ItemDef* w=Weapon(); if(!w||w->melee){ Log("Needs a ranged weapon.",P::acc); return false; }
       int n=0; for(size_t i=1;i<U.size();i++) if(IsHostile((int)i)&&At(U[i].x,U[i].y).vis&&Dist(p.x,p.y,U[i].x,U[i].y)<=w->range&&LOS(p.x,p.y,U[i].x,U[i].y)){ if(w->mag>0&&WeaponInst().mag<=0) break; DoAttack(0,U[i].x,U[i].y,-10,false,1,true); n++; }
       if(!n){ Log("No targets in range.",P::acc); return false; } Log("You fan the hammer!",P::gold); break; }
     case SK_RHACK: {
-      if(d>s.range||!vis){ Log("Pick a visible device within 7.",P::acc); return false; }
+      if(d>rg||!vis){ Log("Pick a visible device within 7.",P::acc); return false; }
       Cell& c=At(tx,ty);
       if(o>0&&(ENEMIES[U[o].def].flags&EF_HACKABLE)&&U[o].team==1){ U[o].team=2; Log("Remote override: the "+ENEMIES[U[o].def].name+" now fights for you.",P::shock); }
       else if(c.p==PR_TERMINAL&&c.ps<=1){ c.ps=1; OpenTerminal(tx,ty); }
@@ -616,34 +645,89 @@ bool UseSkill(int slot,int tx,int ty){
       else if(c.p==PR_LOCKER&&c.ps==1){ c.ps=0; Log("Locker released.",P::shock); }
       else { Log("Nothing hackable there.",P::acc); return false; }
       break; }
-    case SK_TURRET: if(d>s.range||!Walkable(tx,ty,nullptr,false)||o>=0){ Log("Pick an empty tile within 2.",P::acc); return false; } SpawnUnit(E_AUTOTURRET,tx,ty,2,1); U.back().life=8; Log("Auto-turret deployed.",P::shock); break;
+    case SK_TURRET: if(d>rg||!Walkable(tx,ty,nullptr,false)||o>=0){ Log("Pick an empty tile within 2.",P::acc); return false; } SpawnUnit(E_AUTOTURRET,tx,ty,2,1); U.back().life=(int)(8*pw); Log("Auto-turret deployed.",P::shock); break;
     case SK_OVERLOAD: {
-      if(d>s.range||!vis){ Log("Pick a visible device within 7.",P::acc); return false; }
+      if(d>rg||!vis){ Log("Pick a visible device within 7.",P::acc); return false; }
       Cell& c=At(tx,ty);
-      if(o>0&&(ENEMIES[U[o].def].flags&EF_MACHINE)){ Log("You overload the "+ENEMIES[U[o].def].name+"'s core!",P::shock); DamageUnit(o,20+pc.st[ST_HACK]/2,DT_SHOCK,0); Explode(tx,ty,1,8,DT_SHOCK,false,0); }
+      if(o>0&&(ENEMIES[U[o].def].flags&EF_MACHINE)){ Log("You overload the "+ENEMIES[U[o].def].name+"'s core!",P::shock); DamageUnit(o,(int)((20+pc.st[ST_HACK]/2)*pw),DT_SHOCK,0); Explode(tx,ty,1,8,DT_SHOCK,false,0); }
       else if(c.p==PR_TERMINAL||c.p==PR_MEDST){ c.p=0; Log("The console explodes!",P::shock); Explode(tx,ty,1,12,DT_SHOCK,true,0); }
       else if(c.p==PR_GENERATOR||c.p==PR_BARREL||c.p==PR_GAS){ HitProp(tx,ty,30,DT_BLAST,0); }
       else { Log("Nothing electronic there.",P::acc); return false; }
       break; }
-    case SK_PATCH: { int h=HealAmt(p.maxhp*35/100); p.hp=std::min(p.maxhp,p.hp+h); p.bleed=p.burn=p.poison=0; pc.hp=p.hp; Pop(p.x,p.y,"+"+std::to_string(h),P::good); Log("Field patch applied.",P::good); break; }
-    case SK_ADRENAL: p.ap+=3; Pop(p.x,p.y,"+3 AP",P::gold); Log("Adrenaline floods your veins.",P::gold); break;
-    case SK_TOXCLOUD: if(d>s.range||!LOS(p.x,p.y,tx,ty)){ Log("Out of range.",P::acc); return false; } AddGas(tx,ty,1,8); Log("Toxin cloud released.",P::toxic); break;
+    case SK_PATCH: { int h=HealAmt((int)(p.maxhp*35/100*pw)); p.hp=std::min(p.maxhp,p.hp+h); p.bleed=p.burn=p.poison=0; pc.hp=p.hp; Pop(p.x,p.y,"+"+std::to_string(h),P::good); Log("Field patch applied.",P::good); break; }
+    case SK_ADRENAL: { int g=(int)lroundf(3*pw); p.ap+=g; Pop(p.x,p.y,"+"+std::to_string(g)+" AP",P::gold); } Log("Adrenaline floods your veins.",P::gold); break;
+    case SK_TOXCLOUD: if(d>rg||!LOS(p.x,p.y,tx,ty)){ Log("Out of range.",P::acc); return false; } AddGas(tx,ty,pw>1?2:1,(int)(8*pw)); Log("Toxin cloud released.",P::toxic); break;
     case SK_SPIKE: {
-      if(!IsHostile(o)||!vis||d>s.range||!LOS(p.x,p.y,tx,ty)){ Log("Pick a visible enemy within 8.",P::acc); return false; }
-      int dmg=rng.range(8,12)+pc.st[ST_PSI]/2; Burst(tx*16+8.f,ty*16+8.f,14,P::psi,80);
+      if(!IsHostile(o)||!vis||d>rg||!LOS(p.x,p.y,tx,ty)){ Log("Pick a visible enemy within 8.",P::acc); return false; }
+      int dmg=(int)((rng.range(8,12)+pc.st[ST_PSI]/2)*pw); Burst(tx*16+8.f,ty*16+8.f,14,P::psi,80);
       TRACERS.push_back({p.x*16+8.f,p.y*16+8.f,tx*16+8.f,ty*16+8.f,0.2f,P::psi});
       DamageUnit(o,dmg,DT_PSI,0); if(U[o].alive&&rng.chance(20)){ U[o].stun=1; Pop(tx,ty,"stunned",P::psi); } break; }
-    case SK_BLINK: if(d>s.range||!vis||!Walkable(tx,ty,&p,false)||o>=0){ Log("Pick a visible open tile within 5.",P::acc); return false; }
+    case SK_BLINK: if(d>rg||!vis||!Walkable(tx,ty,&p,false)||o>=0){ Log("Pick a visible open tile within 5.",P::acc); return false; }
       Burst(p.x*16+8.f,p.y*16+8.f,16,P::psi,80); p.x=tx; p.y=ty; p.dx=(float)tx; p.dy=(float)ty; Burst(tx*16+8.f,ty*16+8.f,16,P::psi,80); break;
     case SK_DOMINATE:
-      if(!IsHostile(o)||!vis||d>s.range||U[o].boss){ Log("Pick a visible, non-boss enemy within 6.",P::acc); return false; }
-      U[o].team=2; U[o].dom=3; Log("The "+ENEMIES[U[o].def].name+"'s mind is yours.",P::psi); Burst(tx*16+8.f,ty*16+8.f,16,P::psi,60); break;
+      if(!IsHostile(o)||!vis||d>rg||U[o].boss){ Log("Pick a visible, non-boss enemy within 6.",P::acc); return false; }
+      U[o].team=2; U[o].dom=(int)lroundf(3*pw); Log("The "+ENEMIES[U[o].def].name+"'s mind is yours.",P::psi); Burst(tx*16+8.f,ty*16+8.f,16,P::psi,60); break;
+    // ---- talent-tree abilities
+    case SK_SLAM: { int n=0; for(size_t i=1;i<U.size();i++) if(IsHostile((int)i)&&Dist(p.x,p.y,U[i].x,U[i].y)<=rg){ int dmg=(int)(rng.range(8,12)*(1+pc.st[ST_MDMG]/100.f)*pw);
+        DamageUnit((int)i,dmg,DT_KIN,0,false,true); if(U[i].alive){ U[i].stun=std::max(U[i].stun,1); Pop(U[i].x,U[i].y,"stunned",P::steel); } n++; }
+      SHAKE+=8; Burst(p.x*16+8.f,p.y*16+8.f,26,{170,160,140,255},110,0.6f); Alert(p.x,p.y,8); Log(n?"You slam the deck - the shockwave floors them.":"You slam the deck. Nothing in reach.",P::acc); break; }
+    case SK_WARCRY: { int n=0; for(size_t i=1;i<U.size();i++) if(IsHostile((int)i)&&!U[i].boss&&Dist(p.x,p.y,U[i].x,U[i].y)<=rg&&At(U[i].x,U[i].y).vis){ U[i].panic=std::max(U[i].panic,1); Pop(U[i].x,U[i].y,"panic",P::psi); n++; }
+      pc.buff[B_ARMOR]=(int)lroundf(2*pw); pc.buffT[B_ARMOR]=3; Recalc(); Alert(p.x,p.y,10); Log("You roar. "+std::to_string(n)+" foes falter.",P::acc); break; }
+    case SK_IMMOVABLE: p.brace=1; pc.buff[B_ARMOR]=(int)lroundf(3*pw); pc.buffT[B_ARMOR]=4; Recalc(); Log("You plant your feet. Nothing moves you.",P::steel); break;
+    case SK_BREACHBOMB: if(d>rg||!vis||(!LOS(p.x,p.y,tx,ty)&&!Opaque(tx,ty))){ Log("Pick a visible tile within 4.",P::acc); return false; }
+      if(d<=1){ Log("Too close - you'd catch the blast.",P::acc); return false; }
+      if(Opaque(tx,ty)) Demolish(tx,ty); Explode(tx,ty,1,(int)(14*pw),DT_BLAST,false,0); Log("The breach bomb goes off.",P::fire); break;
+    case SK_RICOCHET: case SK_KILLSHOT: case SK_QUICKDRAW: {
+      const ItemDef* w=Weapon(); if(!w||w->melee){ Log("Needs a ranged weapon.",P::acc); return false; }
+      if(!IsHostile(o)||!vis||!LOS(p.x,p.y,tx,ty)||d>w->range){ Log("Pick a visible enemy in weapon range.",P::acc); return false; }
+      if(sk!=SK_QUICKDRAW&&w->mag>0&&WeaponInst().mag<=0){ SFX_Play(SFX_EMPTY); Log("Magazine empty - reload with R.",P::acc); return false; }
+      if(sk==SK_QUICKDRAW){ Inst& wi=WeaponInst(); if(w->mag>0){ int need=w->mag-wi.mag, got=std::min(need,pc.ammo); wi.mag+=got; pc.ammo-=got; SFX_Play(SFX_RELOAD); }
+        DoAttack(0,tx,ty,0,false,pw,true); Log("Quickdraw!",P::gold); break; }
+      if(sk==SK_KILLSHOT){ DoAttack(0,tx,ty,25,true,2.f*pw,true); Log("Killshot.",P::gold); break; }
+      DoAttack(0,tx,ty,10,false,pw,true);
+      { int best=-1,bd=99; for(size_t i=1;i<U.size();i++) if((int)i!=o&&IsHostile((int)i)&&At(U[i].x,U[i].y).vis){ int dd=Dist(tx,ty,U[i].x,U[i].y); if(dd<=4+SkillMod(sk,2)&&dd<bd&&LOS(tx,ty,U[i].x,U[i].y)){ bd=dd; best=(int)i; } }
+        if(best>=0){ TRACERS.push_back({tx*16+8.f,ty*16+8.f,U[best].x*16+8.f,U[best].y*16+8.f,0.2f,P::gold}); int dmg=(int)(rng.range(w->dmin,w->dmax)*(1+pc.st[ST_RDMG]/100.f)*0.8f*pw); DamageUnit(best,dmg,w->dt,0); Log("The round ricochets!",P::gold); } }
+      break; }
+    case SK_STEADY: pc.buff[B_ACC]=(int)lroundf(25*pw); pc.buffT[B_ACC]=3; Recalc(); Log("You slow your breathing. The world holds still.",P::gold); break;
+    case SK_ARC: if(!IsHostile(o)||!vis||d>rg||!LOS(p.x,p.y,tx,ty)){ Log("Pick a visible enemy in range.",P::acc); return false; }
+      TRACERS.push_back({p.x*16+8.f,p.y*16+8.f,tx*16+8.f,ty*16+8.f,0.3f,P::shock}); Burst(tx*16+8.f,ty*16+8.f,16,P::shock,90);
+      DamageUnit(o,(int)((10+pc.st[ST_HACK]/4)*pw),DT_SHOCK,0); ShockWater(tx,ty,(int)(6*pw),0); break;
+    case SK_BLACKOUT: { int n=0; for(size_t i=1;i<U.size();i++) if(IsHostile((int)i)&&Dist(p.x,p.y,U[i].x,U[i].y)<=rg){
+        bool mech=(ENEMIES[U[i].def].flags&EF_MACHINE)!=0; if(mech||rng.chance(30)){ U[i].stun=std::max(U[i].stun,mech?(int)lroundf(2*pw):1); Pop(U[i].x,U[i].y,"stunned",P::shock); n++; } }
+      Burst(p.x*16+8.f,p.y*16+8.f,30,P::shock,140,0.5f); Log("EMP pulse: "+std::to_string(n)+" targets disabled.",P::shock); break; }
+    case SK_BARRICADE: if(d>rg||d<1||!Walkable(tx,ty,nullptr,false)||o>=0||At(tx,ty).p){ Log("Pick an empty tile within 2.",P::acc); return false; }
+      At(tx,ty).p=PR_CRATE; At(tx,ty).ps=0; Burst(tx*16+8.f,ty*16+8.f,10,{150,140,120,255},60); Log("Barricade up.",P::steel); break;
+    case SK_CLOAKFIELD: pc.buff[B_CLOAK]=1; pc.buffT[B_CLOAK]=3; Recalc(); Log("You fold the light around you.",P::psi); break;
+    case SK_DART: if(!IsHostile(o)||!vis||d>rg||!LOS(p.x,p.y,tx,ty)){ Log("Pick a visible enemy in range.",P::acc); return false; }
+      TRACERS.push_back({p.x*16+8.f,p.y*16+8.f,tx*16+8.f,ty*16+8.f,0.2f,P::toxic}); DamageUnit(o,(int)(rng.range(6,9)*pw),DT_TOX,0); if(U[o].alive) U[o].poison=std::max(U[o].poison,4); break;
+    case SK_TRIAGE: { int h=HealAmt((int)(p.maxhp*20/100*pw)); p.hp=std::min(p.maxhp,p.hp+h); pc.hp=p.hp; Pop(p.x,p.y,"+"+std::to_string(h),P::good);
+      for(size_t i=1;i<U.size();i++) if(U[i].alive&&U[i].team!=1&&Dist(p.x,p.y,U[i].x,U[i].y)<=rg){ int a=std::max(1,(int)(U[i].maxhp/2*pw)); U[i].hp=std::min(U[i].maxhp,U[i].hp+a); Pop(U[i].x,U[i].y,"+"+std::to_string(a),P::good); }
+      Burst(p.x*16+8.f,p.y*16+8.f,20,P::good,70); Log("Triage field deployed.",P::good); break; }
+    case SK_STIMS: pc.buff[B_ACC]=(int)lroundf(20*pw); pc.buffT[B_ACC]=4; pc.buff[B_MDMG]=(int)lroundf(25*pw); pc.buffT[B_MDMG]=4; Recalc(); Log("Stims hit your bloodstream.",P::gold); break;
+    case SK_ACID: if(d>rg||!vis||!LOS(p.x,p.y,tx,ty)){ Log("Pick a visible tile within 5.",P::acc); return false; }
+      for(size_t i=1;i<U.size();i++) if(U[i].alive&&U[i].team==1&&Dist(tx,ty,U[i].x,U[i].y)<=1){ DamageUnit((int)i,(int)(rng.range(8,12)*pw),DT_TOX,0); if(U[i].alive) U[i].armorDmg+=3; }
+      Burst(tx*16+8.f,ty*16+8.f,22,{160,230,60,255},80); Log("The flask shatters in a hiss of acid.",P::toxic); break;
+    case SK_SCREAM: { int n=0; for(size_t i=1;i<U.size();i++) if(IsHostile((int)i)&&Dist(p.x,p.y,U[i].x,U[i].y)<=rg){ DamageUnit((int)i,(int)((6+pc.st[ST_PSI]/4)*pw),DT_PSI,0);
+        if(U[i].alive&&rng.chance(30)){ U[i].stun=std::max(U[i].stun,1); Pop(U[i].x,U[i].y,"stunned",P::psi); } n++; }
+      Burst(p.x*16+8.f,p.y*16+8.f,34,P::psi,130,0.6f); SHAKE+=4; Log(n?"You scream with the Murmur's voice.":"Your scream echoes through empty decks.",P::psi); break; }
+    case SK_GRAVITY: { if(d>rg||!vis){ Log("Pick a visible tile in range.",P::acc); return false; }
+      int R=3+(pw>1?1:0), n=0;
+      for(int pass=0;pass<2;pass++) for(size_t i=1;i<U.size();i++){ Unit& u=U[i]; if(!IsHostile((int)i)||Dist(tx,ty,u.x,u.y)>R||IsAnchoredU((int)i)) continue;
+        int sx=(tx>u.x)-(tx<u.x), sy=(ty>u.y)-(ty<u.y); int nx=u.x+sx, ny=u.y+sy; if((sx||sy)&&Walkable(nx,ny,&u,false)&&UnitAt(nx,ny)<0){ u.x=nx; u.y=ny; }
+        if(pass==1){ u.stun=std::max(u.stun,1); n++; } }
+      Burst(tx*16+8.f,ty*16+8.f,30,P::psi,-90,0.7f); Log("Space folds inward - "+std::to_string(n)+" caught.",P::psi); break; }
+    case SK_SWAP: { if(o<=0||!U[o].alive||!vis||d>rg||IsAnchoredU(o)){ Log("Pick a visible creature within 6.",P::acc); return false; }
+      Unit& t=U[o]; std::swap(p.x,t.x); std::swap(p.y,t.y); p.dx=(float)p.x; p.dy=(float)p.y; t.dx=(float)t.x; t.dy=(float)t.y;
+      if(IsHostile(o)){ t.stun=std::max(t.stun,1); Pop(t.x,t.y,"stunned",P::psi); } Burst(p.x*16+8.f,p.y*16+8.f,16,P::psi,80); Burst(t.x*16+8.f,t.y*16+8.f,16,P::psi,80); break; }
+    case SK_HYSTERIA: { int n=0; for(size_t i=1;i<U.size();i++) if(IsHostile((int)i)&&!U[i].boss&&At(U[i].x,U[i].y).vis){ U[i].panic=std::max(U[i].panic,2); Pop(U[i].x,U[i].y,"panic",P::psi); n++; }
+      if(!n){ Log("No minds in sight.",P::acc); return false; } Log("Terror floods "+std::to_string(n)+" minds.",P::psi); break; }
     default: ok=false;
   }
   if(!ok) return false;
-  { static const int SKS[SK_COUNT]={SFX_CLICK,SFX_DASH,SFX_DEPLOY,SFX_PUNCH,SFX_SMARTLINK,SFX_SMARTLINK,SFX_RIFLE,SFX_HACK,SFX_DEPLOY,SFX_PULSE,SFX_HEAL,SFX_OVERCLOCK,SFX_SPIT,SFX_PSI,SFX_CLOAK,SFX_PSI};
+  { static const int SKS[SK_COUNT]={SFX_CLICK,SFX_DASH,SFX_DEPLOY,SFX_PUNCH,SFX_SMARTLINK,SFX_SMARTLINK,SFX_RIFLE,SFX_HACK,SFX_DEPLOY,SFX_PULSE,SFX_HEAL,SFX_OVERCLOCK,SFX_SPIT,SFX_PSI,SFX_CLOAK,SFX_PSI,
+      SFX_PUNCH,SFX_ALERT,SFX_DEPLOY,SFX_THROW,SFX_SMARTLINK,SFX_SMARTLINK,SFX_SMARTLINK,SFX_RELOAD,SFX_SHOCK,SFX_PULSE,SFX_DEPLOY,SFX_CLOAK,SFX_SPIT,SFX_HEAL,SFX_OVERCLOCK,SFX_SPIT,SFX_PSI,SFX_PSI,SFX_PSI,SFX_PSI};
     if(sk!=SK_FAN&&sk!=SK_AIMED) SFX_Play(SKS[sk]); }
-  p.ap-=apc; pc.cd[slot]=std::max(1,s.cd-(pc.perk[P_COOLDOWN]?1:0));
+  p.ap-=apc; pc.cd[slot]=SkillCD(sk);
   ComputeFOV(); busy=std::max(busy,0.2f);
   return true;
 }

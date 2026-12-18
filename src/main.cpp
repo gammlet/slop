@@ -30,7 +30,6 @@ static const char* NPC_ROLE[NPC_COUNT]={"Pilot, Vel'Sari","Engineer, Chassis","S
 static const Color NPC_COL[NPC_COUNT]={{120,200,255,255},{255,190,80,255},{120,230,160,255},{220,170,120,255},{200,210,120,255},{230,150,230,255},{214,120,40,255}};
 static string deathCause;
 static int evId=0; static string evResult; static bool evDone=false;
-static int lvlChoices[3]; static bool lvlRolled=false;
 static int crRace=0, crCls=0, crSub=0; static string crName="Vesk Halloran"; static bool nameActive=false;
 static int hoverInfo=-1; // create screen hover
 static bool autotest=false; static string autodir;
@@ -107,6 +106,7 @@ static void SaveGame(){
   f<<NODES.size()<<" "; for(auto& n:NODES) f<<n.visited<<" "<<n.cleared<<" "; f<<"\n";
   f<<"T "; for(int i=0;i<NPC_COUNT;i++) f<<pc.talk[i]<<" "<<pc.talkSec[i]<<" "; f<<"\n";
   f<<"C "; for(int e=EQ_BASE;e<EQ_COUNT;e++) WriteInst(f,pc.eq[e]); f<<"\n";
+  f<<"K "<<pc.tp<<" "<<pc.sp<<" "; for(int i=0;i<CT_N;i++) f<<pc.tr[i]<<" "; for(int i=0;i<ST_N;i++) f<<pc.sr[i]<<" "; f<<"\n";
 }
 static bool LoadGame(){
   std::ifstream f(SavePath()); if(!f) return false; string hdr; std::getline(f,hdr); if(hdr!="VOIDHAUL1") return false;
@@ -120,6 +120,10 @@ static bool LoadGame(){
   GenSector(); f>>n; for(size_t k=0;k<n&&k<NODES.size();k++){ int v,c; f>>v>>c; NODES[k].visited=v; NODES[k].cleared=c; }
   { string tag; if(f>>tag&&tag=="T") for(int i=0;i<NPC_COUNT;i++) f>>pc.talk[i]>>pc.talkSec[i]; }
   { string tag; if(f>>tag&&tag=="C") for(int e=EQ_BASE;e<EQ_COUNT;e++){ rd(pc.eq[e]); if(!FitsSlot(pc.eq[e].id,e)) pc.eq[e]=Inst(); } }
+  { string tag; if(f>>tag&&tag=="K"){ f>>pc.tp>>pc.sp; for(int i=0;i<CT_N;i++) f>>pc.tr[i]; for(int i=0;i<ST_N;i++) f>>pc.sr[i]; if(!f){ pc=Player(); return false; } }
+    else { pc.tp=std::max(0,pc.lvl-1); pc.sp=std::max(0,(pc.lvl-1)/2); } // saves from before talent trees: refund levels as points
+    for(int i=0;i<CT_N;i++) pc.tr[i]=std::max(0,std::min(pc.tr[i],CTREE[std::max(0,std::min(4,pc.cls))][i].maxr));
+    for(int i=0;i<ST_N;i++) pc.sr[i]=std::max(0,std::min(pc.sr[i],STREE[std::max(0,std::min(4,pc.cls))][pc.sub&1][i].maxr)); }
   if(pc.race<0||pc.race>=(int)RACES.size()||pc.cls<0||pc.cls>=(int)CLASSES.size()) return false;
   Recalc(); return true;
 }
@@ -147,7 +151,7 @@ static int Price(const ItemDef& d){ return std::max(5,d.value*(traderMode?85:100
 
 static void Deploy(){
   Node& n=NODES[pc.node]; int depth=std::max(1,n.col); bool boss=n.type==N_GATE;
-  pc.usedPhase=false; pc.usedSecond=false; pc.firstTurn=true; pc.cd[0]=pc.cd[1]=0; for(int k=0;k<4;k++) pc.ccd[k]=0; pc.scanT=0;
+  pc.usedPhase=false; pc.usedSecond=false; pc.firstTurn=true; for(int k=0;k<SKILL_SLOTS;k++) pc.cd[k]=0; for(int k=0;k<4;k++) pc.ccd[k]=0; pc.scanT=0;
   for(int b=0;b<B_COUNT;b++){ pc.buff[b]=0; pc.buffT[b]=0; }
   gs=GS_MISSION; Recalc();
   GenMission(n.seed+pc.missions*977,n.type,depth,n.faction,boss);
@@ -680,6 +684,8 @@ static void ScreenShip(){
   Tx("Docked at: "+cur.name+"  ("+NODE_NAME[cur.type]+")",8,306,P::ink);
   Tx(desc.empty()?"Click a room. Esc: menu.":desc,8,320,P::dim);
   if(shipMsgT>0){ shipMsgT-=GetFrameTime(); Tx(shipMsg,8,336,P::gold); }
+  { bool pts=pc.tp>0||pc.sp>0; if(Btn({VW-112,304,104,20},pts?"Talents [K] !":"Talents [K]",true,pts?P::gold:P::acc)&&ov==OV_NONE) ov=OV_LEVEL; }
+  if(ov==OV_NONE&&IsKeyPressed(KEY_K)) ov=OV_LEVEL;
   if(ov==OV_NONE&&IsKeyPressed(KEY_I)) ov=OV_INV;
   if(ov==OV_NONE&&IsKeyPressed(KEY_M)) gs=GS_STARMAP;
 }
@@ -962,12 +968,21 @@ static void DrawSidebar(){
     int sk=SkillOf(s); const SkillDef& d=SKILLS[sk]; Rectangle r{x-2,y,180,24}; bool ready=pc.cd[s]==0;
     bool h=Hover(r); DrawRectangleRec(r,h?P::panel2:P::panel); DrawRectangleLinesEx(r,1,TGT.on&&TGT.kind==1&&TGT.arg==s?P::acc:P::line);
     Tx(string(s==0?"[Q] ":"[E] ")+d.name,x+2,y+3,ready?P::ink:P::faint);
-    int apc=d.ap; if(sk==SK_AIMED){ const ItemDef* w=Weapon(); apc=(w?w->ap:1)+1; }
+    int apc=SkillAP(sk);
     Tx(ready? std::to_string(apc)+" AP" : "cooldown "+std::to_string(pc.cd[s]),x+2,y+13,ready?P::dim:P::blood);
     if(h){ PanelR({VIEW_W-220.f,y,214,40},{12,12,14,240},P::line); TxWrap(d.desc,VIEW_W-216.f,y+4,206,P::ink); }
-    if(h&&LCLK&&phase==0){ EatClick(); if(d.tg==TG_SELF) UseSkill(s,p.x,p.y); else { TGT.on=true; TGT.kind=1; TGT.arg=s; TGT.range=d.range?d.range:12; } }
+    if(h&&LCLK&&phase==0){ EatClick(); if(d.tg==TG_SELF) UseSkill(s,p.x,p.y); else { TGT.on=true; TGT.kind=1; TGT.arg=s; TGT.range=SkillRange(sk)?SkillRange(sk):12; } }
     y+=27;
   }
+  // abilities learned from the talent trees: compact row, keys T / Y / U
+  if(SkillSlots()>2){ static const char* KN[3]={"T","Y","U"}; float bw=58;
+    for(int s=2;s<SkillSlots();s++){ int sk=SkillOf(s); const SkillDef& d=SKILLS[sk]; Rectangle r{x-2+(s-2)*(bw+3),y,bw,22}; bool h=Hover(r), rdy=pc.cd[s]==0;
+      DrawRectangleRec(r,h?P::panel2:P::panel); DrawRectangleLinesEx(r,1,TGT.on&&TGT.kind==1&&TGT.arg==s?P::acc:P::line);
+      Tx(KN[s-2],r.x+3,r.y+2,P::gold); string nm=d.name; while(TW(nm)>bw-14&&nm.size()>3) nm.pop_back(); Tx(nm,r.x+11,r.y+2,rdy?P::ink:P::faint);
+      Tx(rdy? std::to_string(SkillAP(sk))+"AP" : "cd "+std::to_string(pc.cd[s]),r.x+11,r.y+12,rdy?P::dim:P::blood);
+      if(h){ PanelR({VIEW_W-220.f,y,214,40},{12,12,14,240},P::line); TxWrap(string(d.name)+": "+d.desc,VIEW_W-216.f,y+4,206,P::ink); }
+      if(h&&LCLK&&phase==0){ EatClick(); if(d.tg==TG_SELF) UseSkill(s,p.x,p.y); else { TGT.on=true; TGT.kind=1; TGT.arg=s; TGT.range=SkillRange(sk)?SkillRange(sk):12; } } }
+    y+=25; }
   // cybernetics: four compact buttons, keys 1-4
   { float bw=43; for(int k=0;k<4;k++){ Rectangle r{x-2+k*(bw+2.33f),y,bw,22}; int ab=CyberAbOf(k); bool h=Hover(r); bool rdy=ab&&pc.ccd[k]==0;
       DrawRectangleRec(r,h&&ab?P::panel2:P::panel); Color ec= ab? (TGT.on&&TGT.kind==2&&TGT.arg==k?P::acc:TierColor(ITEMS[pc.eq[EQ_CARM+k].id].tier)) : P::line; DrawRectangleLinesEx(r,1,ColorAlpha(ec,ab?1:0.5f));
@@ -1215,18 +1230,63 @@ static void OvShop(){
   if(shipMsgT>0) Tx(shipMsg,324,336,P::gold);
   if(hasTip) Tooltip(tipv);
 }
+// ---------------------------------------------------------------- talents: class tree / subclass tree
+static int talentTab=0;
+static string TNodeLine(const TNode& n){
+  switch(n.kind){
+    case TN_SKILL: return "NEW ABILITY";
+    case TN_UP: return string("Upgrade: ")+SKILLS[n.arg].name;
+    case TN_STAT: return "+"+std::to_string(n.v)+(STAT_ISPCT[n.arg]?"% ":" ")+STAT_NAME[n.arg]+" per rank";
+    default: return string("Perk: ")+PERKS[n.arg].name; } }
+static string TNodeDesc(const TNode& n){
+  switch(n.kind){
+    case TN_SKILL: { const SkillDef& d=SKILLS[n.arg]; return string(n.desc)+"\n"+d.desc+"  ("+std::to_string(d.ap)+" AP, cooldown "+std::to_string(d.cd)+(d.range?", range "+std::to_string(d.range):string(""))+")"; }
+    case TN_UP: return n.desc;
+    case TN_STAT: return "+"+std::to_string(n.v)+(STAT_ISPCT[n.arg]?"% ":" ")+STAT_NAME[n.arg]+" per rank.";
+    default: return string(PERKS[n.arg].name)+": "+PERKS[n.arg].desc; } }
 static void OvLevel(){
-  struct LC{ const char* n; int st,v; };
-  static const LC POOL[]={{"+8 Max HP",ST_HP,8},{"+6 Accuracy",ST_ACC,6},{"+5 Dodge",ST_DODGE,5},{"+1 Armor",ST_ARMOR,1},{"+10% Melee damage",ST_MDMG,10},{"+10% Ranged damage",ST_RDMG,10},
-    {"+5% Crit chance",ST_CRIT,5},{"+10 Hacking",ST_HACK,10},{"+8 Psi",ST_PSI,8},{"+8 Stealth",ST_STEALTH,8},{"+1 Sight",ST_SIGHT,1},{"+15% Healing",ST_HEAL,15},{"+20% Toxin resist",ST_RTOX,20},{"+20% Fire resist",ST_RFIRE,20},{"+1 Action Point",ST_AP,1}};
-  if(!lvlRolled){ for(int i=0;i<3;i++){ int c; bool dup; do{ c=frng.range(0,13); dup=false; for(int j=0;j<i;j++) if(lvlChoices[j]==c) dup=true; }while(dup); lvlChoices[i]=c; }
-    if(pc.lvl%4==0) lvlChoices[2]=14; lvlRolled=true; }
-  DrawRectangle(0,0,VW,VH,ColorAlpha(BLACK,0.65f));
-  PanelR({170,90,300,170},P::panel,P::gold);
-  Title("LEVEL UP",186,100,20); Tx("Level "+std::to_string(pc.lvl-pc.pendingLevels+1)+" - choose a boon",186,124,P::dim);
-  for(int i=0;i<3;i++){ const LC& c=POOL[lvlChoices[i]]; if(Btn({186,142.f+i*34,268,28},c.n,true,P::gold)){ pc.bonus[c.st]+=c.v; pc.pendingLevels--; lvlRolled=false; Recalc();
-      if(gs==GS_MISSION){ U[0].hp=std::min(U[0].maxhp,U[0].hp+10); pc.hp=U[0].hp; } else pc.hp=std::min(pc.maxhp,pc.hp+10);
-      if(pc.pendingLevels<=0) ov=OV_NONE; return; } }
+  pc.pendingLevels=0;
+  static float lastT=-9; bool fresh= T-lastT>0.12f; lastT=T; // the key that opened it must not also close it
+  const ClassDef& c=CLASSES[pc.cls]; const SubDef& sd=c.sub[pc.sub];
+  DrawRectangle(0,0,VW,VH,{6,7,10,255});
+  for(int i=0;i<40;i++) DrawPixel((int)(H1(i)*VW),(int)(H1(i+99)*VH),ColorAlpha(WHITE,0.25f));
+  PanelR({0,0,VW,30},P::panel,P::line);
+  Title("TALENTS",10,6,20);
+  Tx(c.name+" / "+sd.name+"   Lv "+std::to_string(pc.lvl),112,11,c.col);
+  if(Btn({VW-60,5,52,20},"Close")||(!fresh&&(IsKeyPressed(KEY_ESCAPE)||IsKeyPressed(KEY_K)))){ ov=OV_NONE; if(gs==GS_SHIP) SaveGame(); return; }
+  for(int t=0;t<2;t++){ string lb= t==0? "Class tree ("+std::to_string(pc.tp)+")" : "Subclass tree ("+std::to_string(pc.sp)+")";
+    Rectangle r{316.f+t*132,5,128,20}; bool on=talentTab==t; DrawRectangleRec(r,on?P::panel2:P::panel); DrawRectangleLinesEx(r,1,on?c.col:P::line);
+    bool pts= t==0?pc.tp>0:pc.sp>0; TxC(lb,r.x+r.width/2,r.y+6,pts?P::gold:(on?P::ink:P::dim));
+    if(Hover(r)&&LCLK){ EatClick(); talentTab=t; } }
+  if(IsKeyPressed(KEY_TAB)) talentTab^=1;
+  int tree=talentTab, tiers= tree==0?4:3, br= tree==0?3:2;
+  float bw=172, bh=40, colW= tree==0?200.f:250.f, x0= tree==0? 44.f : VW/2.f-colW+ (colW-bw)/2.f, y0=tree==0?62.f:72.f, rowH= tree==0?60.f:72.f;
+  if(tree==0){ Tx("Earn 1 class point every level. Deeper tiers need points spent in this tree.",26,38,P::dim); }
+  else { Tx(sd.name+": "+sd.desc,26,38,c.col); Tx("Earn 1 subclass point every second level.",26,50,P::dim); }
+  int hovT=-1;
+  for(int b=0;b<br;b++) for(int t=0;t<tiers;t++){ int idx=b*tiers+t; const TNode& n=TNodeOf(tree,idx); int rk=TRank(tree,idx);
+    float x=x0+b*colW, y=y0+t*rowH; Rectangle r{x,y,bw,bh};
+    if(t>0){ Color lc= rk>0? c.col : TRank(tree,idx-1)>0? P::steel : P::line; DrawRectangle((int)(x+bw/2-1),(int)(y-(rowH-bh)),2,(int)(rowH-bh),lc); }
+    bool can=TalentCanBuy(tree,idx), h=Hover(r);
+    Color bg= rk>0? Mix(P::panel,c.col,0.22f) : P::panel; if(h) bg=Mix(bg,WHITE,0.06f);
+    DrawRectangleRec(r,bg);
+    Color bc= rk>=n.maxr? c.col : can? (fmodf(T,1)<0.6f?P::gold:Mix(P::gold,P::panel,0.5f)) : rk>0? Mix(c.col,P::line,0.4f) : P::line;
+    DrawRectangleLinesEx(r,1,bc); if(n.kind==TN_SKILL) DrawRectangleLinesEx({r.x-2,r.y-2,r.width+4,r.height+4},1,ColorAlpha(bc,0.5f));
+    const char* tag= n.kind==TN_SKILL?"NEW": n.kind==TN_UP?"UP": n.kind==TN_STAT?"+":"PERK";
+    Color tc= n.kind==TN_SKILL?P::gold: n.kind==TN_UP?P::shock: n.kind==TN_STAT?P::good:P::psi;
+    DrawRectangle((int)x+1,(int)y+1,26,bh-2,ColorAlpha(tc,rk>0?0.35f:0.15f)); TxC(tag,x+14,y+bh/2-4,tc);
+    string nm=n.name; Tx(nm,x+32,y+6,rk>0||can?P::ink:P::dim);
+    string ln=TNodeLine(n); while(TW(ln)>bw-38&&ln.size()>4) ln.pop_back(); Tx(ln,x+32,y+18,P::faint);
+    for(int k=0;k<n.maxr;k++) DrawRectangle((int)(x+32+k*9),(int)(y+bh-8),7,4,k<rk?c.col:P::line);
+    if(h){ hovT=idx; if(LCLK){ EatClick(); if(TalentBuy(tree,idx)){ SFX_Play(SFX_LOOT,0.8f); if(gs==GS_MISSION){ ComputeFOV(); } } else SFX_Play(SFX_DENIED,0.6f); } } }
+  for(int t=1;t<tiers;t++){ int need= tree==0?2*t:t; Tx(std::to_string(need)+(need==1?" pt":" pts"),tree==0?6.f:x0-48,y0+t*rowH+16,TreeSpent(tree)>=need?P::faint:ColorAlpha(P::blood,0.8f)); }
+  // detail panel
+  PanelR({8,VH-50,VW-16,44},P::panel,P::line);
+  if(hovT>=0){ const TNode& n=TNodeOf(tree,hovT); string why; bool can=TalentCanBuy(tree,hovT,&why);
+    Tx(string(n.name)+"   rank "+std::to_string(TRank(tree,hovT))+"/"+std::to_string(n.maxr),14,VH-46,P::ink);
+    TxWrap(TNodeDesc(n),14,VH-35,VW-200,P::dim);
+    Tx(can?"Click to learn":why,VW-180,VH-46,can?P::gold:P::blood); }
+  else Tx("Hover a talent for details. Click to spend a point. Tab switches trees.  Abilities you learn go on T / Y / U.",14,VH-40,P::faint);
 }
 static void OvContext(){
   float w=40; for(auto& a:ctxActs) w=std::max(w,(float)TW(a.label)+50); float h=ctxActs.size()*16.f+4;
@@ -1253,7 +1313,7 @@ static void OvHelp(){
   Title("FIELD MANUAL",76,34,20);
   const char* t=
    "Left click: move / attack / default action.   Right click: every action for that tile.\n"
-   "WASD or arrows: step.   Space: end turn.   R: reload.   X: swap weapon.   Q / E: skills.\n"
+   "WASD or arrows: step.   Space: end turn.   R: reload.   X: swap weapon.   Q / E / T / Y / U: skills.   K: talents.\n"
    "I or Tab: inventory.   G: throw first grenade.   H: use first medkit.   Esc: cancel / menu.\n"
    "1 2 3 4: cybernetic abilities (arm, leg, core, optic).   F3 or V: switch 3D / pixel view.   3D: Z / C rotate 90 deg, middle-drag orbit, wheel zoom.\n\n"
    "Every action costs AP. Moving is 1 AP per tile, opening a door adds 1. Enemies act after you.\n\n"
@@ -1295,7 +1355,9 @@ static void MissionInput(){
   if(IsKeyPressed(KEY_SPACE)||IsKeyPressed(KEY_ENTER)){ EndPlayerTurn(); return; }
   if(IsKeyPressed(KEY_R)){ Reload(); return; }
   if(IsKeyPressed(KEY_X)){ pc.aw^=1; Recalc(); ComputeFOV(); return; }
-  for(int s=0;s<2;s++) if(IsKeyPressed(s==0?KEY_Q:KEY_E)){ const SkillDef& d=SKILLS[SkillOf(s)]; if(d.tg==TG_SELF) UseSkill(s,p.x,p.y); else { TGT.on=true; TGT.kind=1; TGT.arg=s; TGT.range=d.range?d.range:12; } return; }
+  if(IsKeyPressed(KEY_K)){ ov=OV_LEVEL; return; }
+  { static const int SKEY[SKILL_SLOTS]={KEY_Q,KEY_E,KEY_T,KEY_Y,KEY_U};
+    for(int s=0;s<SkillSlots();s++) if(IsKeyPressed(SKEY[s])){ int sk=SkillOf(s); const SkillDef& d=SKILLS[sk]; if(d.tg==TG_SELF) UseSkill(s,p.x,p.y); else { TGT.on=true; TGT.kind=1; TGT.arg=s; TGT.range=SkillRange(sk)?SkillRange(sk):12; } return; } }
   for(int k=0;k<4;k++) if(IsKeyPressed(KEY_ONE+k)){ int ab=CyberAbOf(k); if(!ab){ Log(string("No active cyberware in the ")+CSLOT_NAME[k]+" slot.",P::faint); return; }
     if(CYBER[ab].tg==TG_SELF) UseCyber(k,p.x,p.y); else { TGT.on=true; TGT.kind=2; TGT.arg=k; TGT.range=CyberRange(k); } return; }
   if(IsKeyPressed(KEY_G)){ for(size_t i=0;i<pc.pack.size();i++) if(ITEMS[pc.pack[i].id].kind==IK_GRENADE){ TGT.on=true; TGT.kind=0; TGT.arg=(int)i; TGT.range=ItemRange(ITEMS[pc.pack[i].id]); break; } return; }
@@ -1398,9 +1460,37 @@ static void AutoStep(){
     pc.eq[EQ_CCORE]=MakeInst(FindItem("Nanite Heart Mk III")); pc.eq[EQ_COPTIC]=MakeInst(FindItem("Thermal Optic Mk I"));
     for(int k=0;k<4;k++) pc.ccd[k]=0; pc.buff[B_CLOAK]=0; pc.buffT[B_CLOAK]=0; Recalc(); U[0].hp=U[0].maxhp; ComputeFOV();
     printf("CYBERTEST %d/%d\n",ok,n); fflush(stdout); }
+  if(AF==41&&gs==GS_MISSION){ // learn every talent of every class/subclass and fire every ability against a real target
+    static const int DXA[8]={1,-1,0,0,1,1,-1,-1}, DYA[8]={0,0,1,-1,1,-1,1,-1};
+    int scls=pc.cls, ssub=pc.sub, ok=0, n=0;
+    auto freeAt=[&](int dist,int& ox,int& oy){ for(int w2=dist;w2>=1;w2--) for(int k=0;k<8;k++){ bool good=true; for(int s2=1;s2<=w2;s2++){ int nx=U[0].x+DXA[k]*s2, ny=U[0].y+DYA[k]*s2; if(!Walkable(nx,ny,nullptr,false)||UnitAt(nx,ny)>=0||(At(nx,ny).p&&s2==w2)||!At(nx,ny).vis||!LOS(U[0].x,U[0].y,nx,ny)) good=false; }
+        if(good){ ox=U[0].x+DXA[k]*w2; oy=U[0].y+DYA[k]*w2; return true; } } return false; };
+    for(int cl=0;cl<5;cl++) for(int sb=0;sb<2;sb++){
+      pc.cls=cl; pc.sub=sb; for(int i=0;i<CT_N;i++) pc.tr[i]=0; for(int i=0;i<ST_N;i++) pc.sr[i]=0; pc.tp=pc.sp=99;
+      for(int pass=0;pass<30;pass++){ for(int i=0;i<CT_N;i++) TalentBuy(0,i); for(int i=0;i<ST_N;i++) TalentBuy(1,i); }
+      Recalc(); U[0].hp=U[0].maxhp=99999; const ItemDef* gun=Weapon(); if(gun&&gun->mag) WeaponInst().mag=gun->mag;
+      for(int s=0;s<SkillSlots();s++){ int sk=SkillOf(s); const SkillDef& d=SKILLS[sk]; n++;
+        for(int k=0;k<SKILL_SLOTS;k++) pc.cd[k]=0; U[0].ap=40; pc.buff[B_CLOAK]=pc.buffT[B_CLOAK]=0; Recalc(); ComputeFOV();
+        int tx=U[0].x, ty=U[0].y;
+        for(int y2=U[0].y-6;y2<=U[0].y+6;y2++) for(int x2=U[0].x-6;x2<=U[0].x+6;x2++) if(InB(x2,y2)){ Cell& c2=At(x2,y2); if(c2.p==PR_CORPSE||c2.p==PR_LOOT) c2.p=0; c2.fire=0; c2.gas=0; c2.smoke=0; }
+        if(d.tg==TG_SELF){ int ex,ey; if(freeAt(2,ex,ey)){ SpawnUnit(E_THUG,ex,ey,1,1); U.back().aware=true; ComputeFOV(); } }
+        if(d.tg!=TG_SELF){ int want= sk==SK_BREACHBOMB||sk==SK_ACID||sk==SK_GRAVITY? 3 : sk==SK_BARRICADE||sk==SK_DEMOLISH||sk==SK_TURRET? 1 : 2;
+          if(!freeAt(want,tx,ty)){ printf("TALENTTEST no room for %s\n",d.name); continue; }
+          if(d.tg==TG_ENEMY||sk==SK_RHACK||sk==SK_OVERLOAD){ SpawnUnit(sk==SK_RHACK||sk==SK_OVERLOAD?E_DRONE:E_THUG,tx,ty,1,1); U.back().aware=true; }
+          if(sk==SK_DEMOLISH){ At(tx,ty).p=PR_CRATE; } ComputeFOV(); }
+        bool r=UseSkill(s,tx,ty); if(r) ok++; else printf("TALENTTEST fail %s (class %d sub %d)\n",d.name,cl,sb);
+        for(size_t i=1;i<U.size();i++) if(U[i].team!=0||U[i].def==E_AUTOTURRET) U[i].alive=false;
+        if(InB(tx,ty)&&(At(tx,ty).p==PR_CRATE)) At(tx,ty).p=0;
+        U[0].brace=0; }
+    }
+    pc.cls=scls; pc.sub=ssub; for(int i=0;i<CT_N;i++) pc.tr[i]=0; for(int i=0;i<ST_N;i++) pc.sr[i]=0; pc.tp=pc.sp=0;
+    for(int k=0;k<SKILL_SLOTS;k++) pc.cd[k]=0; for(int b=0;b<B_COUNT;b++){ pc.buff[b]=0; pc.buffT[b]=0; } Recalc(); U[0].hp=U[0].maxhp; ComputeFOV();
+    printf("TALENTTEST %d/%d\n",ok,n); fflush(stdout); }
   if(AF==42){ ov=OV_INV; }
   if(AF==46) Shot("05_inventory.png");
   if(AF==48){ ov=OV_NONE; for(int k=0;k<6;k++) pc.pack.push_back(MakeInst(TIERS[3][k*17%TIERS[3].size()])); }
+  if(AF==1400&&gs==GS_MISSION){ pc.tp=pc.sp=99; for(int pass=0;pass<30;pass++){ for(int i=0;i<CT_N;i++) TalentBuy(0,i); for(int i=0;i<ST_N;i++) TalentBuy(1,i); } pc.tp=pc.sp=0; Recalc(); }
+  if(AF==1404&&gs==GS_MISSION) Shot("16_mission_talents.png");
   if(AF>50&&AF<2400&&gs==GS_MISSION){
     U[0].hp=U[0].maxhp; pc.hp=U[0].hp; pc.pendingLevels=0; ov=OV_NONE;
     if(phase==0&&busy<=0&&PATH.empty()){
@@ -1410,7 +1500,7 @@ static void AutoStep(){
       else if(r<6){ int tx=p.x+frng.range(-8,8), ty=p.y+frng.range(-8,8); PATH=FindPath(tx,ty); if(PATH.size()>6) PATH.resize(6); }
       else if(r==6){ int tx=p.x+frng.range(-3,3), ty=p.y+frng.range(-3,3); auto A=GetActions(tx,ty); if(!A.empty()){ auto a=A[frng.range(0,(int)A.size()-1)]; if(a.kind!=AK_EXTRACT&&a.kind!=AK_ABORT) DoAction(a); } }
       else if(r==7&&!pc.pack.empty()){ int k=frng.range(0,(int)pc.pack.size()-1); const ItemDef& d=ITEMS[pc.pack[k].id]; if(d.kind>=IK_MED){ int tx=tgt>0?U[tgt].x:p.x+2, ty=tgt>0?U[tgt].y:p.y; UseItemAt(k,tx,ty); } }
-      else if(r==8){ int s=frng.range(0,1); UseSkill(s,tgt>0?U[tgt].x:p.x+1,tgt>0?U[tgt].y:p.y); }
+      else if(r==8){ int s=frng.range(0,SkillSlots()-1); UseSkill(s,tgt>0?U[tgt].x:p.x+1,tgt>0?U[tgt].y:p.y); }
       else EndPlayerTurn();
       if(ov==OV_TERM){ TermAction(frng.range(0,5)); ov=OV_NONE; }
       if(ov==OV_LOOT) ov=OV_NONE;
@@ -1440,7 +1530,18 @@ static void AutoStep(){
   if(AF==2416) Shot("10_menu.png");
   for(int k=0;k<NPC_COUNT;k++){ int b=2418+k*12; if(AF==b){ gs=GS_SHIP; OpenTalk(k,12345,-1); } if(AF==b+9) talkT=999; if(AF==b+11){ Shot("11_talk_"+std::to_string(k)+".png"); TEnd(); } }
   if(AF==2418+NPC_COUNT*12+4) Shot("12_ship_crew.png");
-  if(AF==2418+NPC_COUNT*12+6){ printf("AUTOTEST OK items=%zu kills=%d turns=%d lvl=%d\n",ITEMS.size(),pc.kills,MS.turn,pc.lvl); fflush(stdout); CloseWindow(); exit(0); }
+  { const int TB=2418+NPC_COUNT*12+6;
+  if(AF==TB+0){ gs=GS_SHIP; pc.tp=6; pc.sp=3; for(int i:{0,4,8,1,2}) TalentBuy(0,i); TalentBuy(1,0); talentTab=0; ov=OV_LEVEL; }
+  if(AF==TB+3) Shot("15_talents_class.png");
+  if(AF==TB+4){ talentTab=1; }
+  if(AF==TB+7) Shot("15b_talents_sub.png");
+  if(AF==TB+8){ pc.cls=4; pc.sub=1; for(int i=0;i<CT_N;i++) pc.tr[i]=0; for(int i=0;i<ST_N;i++) pc.sr[i]=0; pc.tp=9; pc.sp=4; for(int i:{0,4,8,1,5,2,6}) TalentBuy(0,i); for(int i:{0,3,1}) TalentBuy(1,i); talentTab=0; Recalc(); }
+  if(AF==TB+11) Shot("15c_talents_void.png");
+  if(AF==TB+12){ talentTab=1; }
+  if(AF==TB+15) Shot("15d_talents_void_sub.png");
+  if(AF==TB+16){ ov=OV_NONE; }
+  }
+  if(AF==2418+NPC_COUNT*12+26){ printf("AUTOTEST OK items=%zu kills=%d turns=%d lvl=%d\n",ITEMS.size(),pc.kills,MS.turn,pc.lvl); fflush(stdout); CloseWindow(); exit(0); }
 }
 
 // ================================================================ main
@@ -1476,6 +1577,17 @@ static int LogicTest(){
       if((int)pc.pack.size()>PACK_MAX){ printf("pack overflow\n"); fails++; break; }
     }
     if(count()!=before){ printf("item count %d -> %d (run %d)\n",before,count(),run); fails++; }
+  }
+  // talent trees: every node buyable in order, every upgrade targets a skill the character actually has, 5 distinct skills
+  for(int cl=0;cl<5;cl++) for(int sb=0;sb<2;sb++){
+    pc=Player(); pc.cls=cl; pc.sub=sb; gs=GS_SHIP; pc.tp=pc.sp=99;
+    if(TalentCanBuy(0,3)){ printf("tier gate missing class %d\n",cl); fails++; }
+    for(int pass=0;pass<30;pass++){ for(int i=0;i<CT_N;i++) TalentBuy(0,i); for(int i=0;i<ST_N;i++) TalentBuy(1,i); }
+    for(int t=0;t<2;t++) for(int i=0;i<(t?ST_N:CT_N);i++) if(TRank(t,i)!=TNodeOf(t,i).maxr){ printf("node %s not learnable\n",TNodeOf(t,i).name); fails++; }
+    if(SkillSlots()!=SKILL_SLOTS){ printf("class %d sub %d has %d skills\n",cl,sb,SkillSlots()); fails++; }
+    vector<int> have; for(int s=0;s<SkillSlots();s++){ int sk=SkillOf(s); if(sk==SK_NONE||std::count(have.begin(),have.end(),sk)){ printf("bad skill slot %d\n",s); fails++; } have.push_back(sk); }
+    for(int t=0;t<2;t++) for(int i=0;i<(t?ST_N:CT_N);i++){ const TNode& nd=TNodeOf(t,i); if(nd.kind==TN_UP&&!std::count(have.begin(),have.end(),nd.arg)){ printf("upgrade %s targets a missing skill\n",nd.name); fails++; } }
+    Recalc(); if(SkillCD(SkillOf(0))<1){ printf("cooldown below 1\n"); fails++; }
   }
   printf("LOGICTEST %s items=%zu text=%zu fails=%d\n",fails?"FAIL":"OK",ITEMS.size(),chars,fails);
   return fails?1:0;

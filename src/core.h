@@ -75,13 +75,20 @@ string ItemStatText(const ItemDef& d);
 
 // ---------------------------------------------------------------- races / classes / skills
 enum TG{TG_SELF,TG_ENEMY,TG_TILE};
-enum Skill{SK_NONE,SK_CHARGE,SK_BRACE,SK_DEMOLISH,SK_AIMED,SK_OVERWATCH,SK_FAN,SK_RHACK,SK_TURRET,SK_OVERLOAD,SK_PATCH,SK_ADRENAL,SK_TOXCLOUD,SK_SPIKE,SK_BLINK,SK_DOMINATE,SK_COUNT};
+enum Skill{SK_NONE,SK_CHARGE,SK_BRACE,SK_DEMOLISH,SK_AIMED,SK_OVERWATCH,SK_FAN,SK_RHACK,SK_TURRET,SK_OVERLOAD,SK_PATCH,SK_ADRENAL,SK_TOXCLOUD,SK_SPIKE,SK_BLINK,SK_DOMINATE,
+  SK_SLAM,SK_WARCRY,SK_IMMOVABLE,SK_BREACHBOMB,SK_RICOCHET,SK_STEADY,SK_KILLSHOT,SK_QUICKDRAW,SK_ARC,SK_BLACKOUT,
+  SK_BARRICADE,SK_CLOAKFIELD,SK_DART,SK_TRIAGE,SK_STIMS,SK_ACID,SK_SCREAM,SK_GRAVITY,SK_SWAP,SK_HYSTERIA,SK_COUNT};
 struct SkillDef{ const char* name; const char* desc; int ap, cd, range, tg; };
 extern SkillDef SKILLS[SK_COUNT];
 struct RaceDef{ string name, tag, lore, trait; int flat[ST_COUNT]={}; int pct[ST_COUNT]={}; vector<int> perks; int sprite=0; bool vent=false, mech=false; };
 struct SubDef{ string name, desc; int skill=0; int flat[ST_COUNT]={}; int perk=0; };
 struct ClassDef{ string name, tag, lore; int flat[ST_COUNT]={}; int skill=0; SubDef sub[2]; vector<std::pair<string,int>> kit; Color col; };
 extern vector<RaceDef> RACES; extern vector<ClassDef> CLASSES;
+// talent trees: class tree = 3 branches x 4 tiers (index branch*4+tier), subclass tree = 2 branches x 3 tiers (branch*3+tier)
+enum TNK{TN_SKILL,TN_UP,TN_STAT,TN_PERK};
+struct TNode{ const char* name; const char* desc; int kind, arg, v, maxr, cdm, apm, rngm, powm; };
+constexpr int CT_N=12, ST_N=6, SKILL_SLOTS=5;
+extern TNode CTREE[5][CT_N]; extern TNode STREE[5][2][ST_N];
 
 // ---------------------------------------------------------------- enemies
 enum Faction{F_MURMUR,F_REAVER,F_MACHINE};
@@ -193,10 +200,11 @@ extern const char* EQ_NAME[EQ_COUNT];
 struct Player{
   string name="Nameless"; int race=0,cls=0,sub=0,lvl=1,xp=0,hp=40,maxhp=40;
   Inst eq[EQ_COUNT]; int aw=0; vector<Inst> pack, stash;
-  int credits=150,fuel=7,ammo=60; int bonus[ST_COUNT]={}; int cd[2]={0,0};
+  int credits=150,fuel=7,ammo=60; int bonus[ST_COUNT]={}; int cd[SKILL_SLOTS]={};
   int st[ST_COUNT]={}; bool perk[P_COUNT]={}; int buff[B_COUNT]={}, buffT[B_COUNT]={};
   int kills=0, missions=0; bool usedPhase=false, usedSecond=false; int sector=1,node=0; uint32_t seed=1;
   int talk[NPC_COUNT]={}, talkSec[NPC_COUNT]={}; // dialogue flags + sector of last favour
+  int tr[CT_N]={}, sr[ST_N]={}, tp=0, sp=0; // talent ranks (class / subclass tree) and unspent points
   int ccd[4]={}; // cybernetic ability cooldowns (arm, leg, core, optic)
   int scanT=0, moveFree=0, pendingLevels=0; bool firstTurn=false; int shopSeed=1; int regenT=0;
 };
@@ -207,7 +215,10 @@ Inst& WeaponInst();
 int XPNeed();
 void GainXP(int x);
 bool PackAdd(Inst it);
-int SkillOf(int slot);
+int SkillOf(int slot); int SkillSlots();
+int SkillAP(int sk); int SkillCD(int sk); int SkillRange(int sk); float SkillPow(int sk);
+int TreeSpent(int tree); bool TalentCanBuy(int tree,int idx,string* why=nullptr); bool TalentBuy(int tree,int idx);
+const TNode& TNodeOf(int tree,int idx); int& TRank(int tree,int idx);
 
 // ---------------------------------------------------------------- combat
 struct WStat{ bool melee; int dmin,dmax,range,apc,shots,aoe,dt,acc,noise; };

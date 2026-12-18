@@ -69,7 +69,107 @@ SkillDef SKILLS[SK_COUNT]={
  {"Mind Spike","Psi damage that ignores armor and walls of flesh. May stun.",2,1,8,TG_ENEMY},
  {"Riftstep","Teleport to any visible tile within 5.",1,2,5,TG_TILE},
  {"Dominate","Turn an enemy into your puppet for 3 turns.",3,5,6,TG_ENEMY},
+ {"Ground Slam","Smash the deck: 8-12 damage to every enemy within reach, and stun them.",3,4,1,TG_SELF},
+ {"War Cry","Enemies within 5 panic and lose their next turn (not bosses). +2 Armor for 2 turns.",2,5,5,TG_SELF},
+ {"Immovable","Brace and gain +3 Armor for 3 turns.",1,5,0,TG_SELF},
+ {"Breach Bomb","Throw a charge: 14 blast damage around the target and blow open any wall there.",3,4,4,TG_TILE},
+ {"Ricochet Shot","Shoot a target; the round bounces to the nearest other enemy within 4.",3,3,0,TG_ENEMY},
+ {"Steady Breath","+25 Accuracy for 2 turns.",1,4,0,TG_SELF},
+ {"Killshot","One shot for double damage that always crits.",3,5,0,TG_ENEMY},
+ {"Quickdraw","Instantly reload and fire a free shot.",1,3,0,TG_ENEMY},
+ {"Arc Discharge","10 + Hack/4 shock damage; electrifies any water around the target.",2,3,6,TG_ENEMY},
+ {"Blackout","Fry machines within 6 (stunned 2 turns); organics have a 30% chance to be stunned.",3,5,6,TG_SELF},
+ {"Barricade","Drop a cover crate on an empty tile within 2.",2,3,2,TG_TILE},
+ {"Cloak Field","Bend light around you: cloaked for 2 turns.",2,5,0,TG_SELF},
+ {"Toxin Dart","6-9 toxin damage and poison for 4 turns.",2,2,6,TG_ENEMY},
+ {"Triage Field","Heal 20% max HP; allies within 3 heal 50%.",2,4,3,TG_SELF},
+ {"Combat Stims","+20 Accuracy and +25% melee damage for 3 turns.",1,5,0,TG_SELF},
+ {"Acid Flask","Corrosive splash: 8-12 toxin damage around the target and -3 armor.",3,3,5,TG_TILE},
+ {"Psychic Scream","6 + Psi/4 psi damage to every enemy within 3; 30% stun.",3,4,3,TG_SELF},
+ {"Gravity Well","Pull every enemy within 3 of a point toward it and stun them.",3,4,6,TG_TILE},
+ {"Rift Swap","Swap places with a visible creature within 6; enemies are stunned.",1,3,6,TG_ENEMY},
+ {"Mass Hysteria","Every visible non-boss enemy panics for 2 turns.",4,6,0,TG_SELF},
 };
+
+// ================================================================ talent trees
+// {name, desc, kind, arg, value per rank, max rank, cooldown/AP/range/power% per rank (upgrades)}
+#define SKN(n,d,sk) {n,d,TN_SKILL,sk,0,1,0,0,0,0}
+#define UPN(n,d,sk,mr,cd,ap,rg,pw) {n,d,TN_UP,sk,0,mr,cd,ap,rg,pw}
+#define STN(n,st,v,mr) {n,"",TN_STAT,st,v,mr,0,0,0,0}
+#define PKN(n,pk) {n,"",TN_PERK,pk,0,1,0,0,0,0}
+TNode CTREE[5][CT_N]={
+ { // Breacher
+  UPN("Long Charge","Shoulder Charge reaches 1 tile further per rank.",SK_CHARGE,2,0,0,1,0),
+  UPN("Battering Ram","Shoulder Charge hits 25% harder per rank.",SK_CHARGE,2,0,0,0,25),
+  SKN("Ground Slam","New ability: smash the deck, damaging and stunning every adjacent enemy.",SK_SLAM),
+  UPN("Aftershock","Ground Slam reaches 2 tiles, hits 40% harder and recharges 1 turn faster.",SK_SLAM,1,-1,0,1,40),
+  STN("Thick Skull",ST_HP,8,3), STN("Plated",ST_ARMOR,1,2),
+  SKN("War Cry","New ability: a roar that makes nearby enemies panic and hardens your armor.",SK_WARCRY),
+  UPN("Rallying Roar","War Cry reaches 2 tiles further, armor bonus +50%, 1 turn less cooldown.",SK_WARCRY,1,-1,0,2,50),
+  STN("Brawler",ST_MDMG,10,3), PKN("Cleave",P_CLEAVE), STN("Killer Instinct",ST_CRIT,4,2), PKN("Berserker",P_BERSERK) },
+ { // Deadeye
+  UPN("Quick Aim","Aimed Shot recharges 1 turn faster.",SK_AIMED,1,-1,0,0,0),
+  UPN("Hollow Points","Aimed Shot deals 25% more damage per rank.",SK_AIMED,2,0,0,0,25),
+  SKN("Ricochet Shot","New ability: a shot that bounces into a second enemy.",SK_RICOCHET),
+  UPN("Trick Angles","Ricochet bounces 2 tiles further, hits 25% harder, 1 turn less cooldown.",SK_RICOCHET,1,-1,0,2,25),
+  STN("Eagle Eye",ST_ACC,5,3), STN("Hawk Sight",ST_SIGHT,1,2),
+  SKN("Steady Breath","New ability: slow your breathing for a big accuracy bonus.",SK_STEADY),
+  UPN("Dead Calm","Steady Breath is 50% stronger and recharges 2 turns faster.",SK_STEADY,1,-2,0,0,50),
+  STN("Marksman",ST_RDMG,8,3), PKN("Double Tap",P_DOUBLE_TAP), STN("Precision",ST_CRIT,4,2), PKN("Executioner",P_EXECUTE) },
+ { // Technician
+  UPN("Long Range","Remote Hack reaches 2 tiles further.",SK_RHACK,1,0,0,2,0),
+  UPN("Fast Exploit","Remote Hack costs 1 AP less and recharges 1 turn faster.",SK_RHACK,1,-1,-1,0,0),
+  SKN("Arc Discharge","New ability: throw lightning at an enemy.",SK_ARC),
+  UPN("Chain Arc","Arc Discharge hits 40% harder, reaches 1 further, 1 turn less cooldown.",SK_ARC,1,-1,0,1,40),
+  STN("Code Monkey",ST_HACK,10,3), STN("Insulated",ST_RSHOCK,25,2),
+  SKN("Blackout","New ability: an EMP burst that fries nearby machines.",SK_BLACKOUT),
+  UPN("Total Blackout","Blackout reaches 2 tiles further, stuns harder, 1 turn less cooldown.",SK_BLACKOUT,1,-1,0,2,50),
+  STN("Steady Rig",ST_ACC,4,3), PKN("Shock Rounds",P_SHOCK), STN("Overclocked Rig",ST_AP,1,1), PKN("Keymaster",P_KEYMASTER) },
+ { // Corpsman
+  UPN("Quick Patch","Field Patch recharges 1 turn faster.",SK_PATCH,1,-1,0,0,0),
+  UPN("Deep Suture","Field Patch heals 25% more per rank.",SK_PATCH,2,0,0,0,25),
+  SKN("Toxin Dart","New ability: a poisoned dart fired from range.",SK_DART),
+  UPN("Neurotoxin","Toxin Dart is 50% stronger, reaches 2 further, 1 turn less cooldown.",SK_DART,1,-1,0,2,50),
+  STN("Vital Reserve",ST_HP,6,3), STN("Chem Tolerance",ST_RTOX,20,2),
+  SKN("Triage Field","New ability: heal yourself and every ally around you.",SK_TRIAGE),
+  UPN("Field Hospital","Triage Field heals 50% more, reaches 2 further, 1 turn less cooldown.",SK_TRIAGE,1,-1,0,2,50),
+  STN("Pharmacology",ST_HEAL,15,3), PKN("Regeneration",P_REGEN), STN("Steady Hands",ST_ACC,4,2), PKN("Vampiric Serum",P_VAMPIRIC) },
+ { // Void-Touched
+  UPN("Sharpened Mind","Mind Spike deals 25% more damage per rank.",SK_SPIKE,2,0,0,0,25),
+  UPN("Far Reach","Mind Spike reaches 2 tiles further.",SK_SPIKE,1,0,0,2,0),
+  SKN("Psychic Scream","New ability: a psychic shriek that hurts everything around you.",SK_SCREAM),
+  UPN("Banshee","Psychic Scream hits 40% harder, reaches 1 further, 1 turn less cooldown.",SK_SCREAM,1,-1,0,1,40),
+  STN("Inner Voice",ST_PSI,8,3), PKN("Void Sight",P_MURMUR_SIGHT),
+  SKN("Gravity Well","New ability: collapse space to drag enemies together.",SK_GRAVITY),
+  UPN("Event Horizon","Gravity Well reaches 2 further, pulls a wider area, 1 turn less cooldown.",SK_GRAVITY,1,-1,0,2,50),
+  STN("Flicker",ST_DODGE,4,3), PKN("Stunning Mind",P_STUN), STN("Clarity",ST_SIGHT,1,2), PKN("Kill Rush",P_KILL_AP) },
+};
+TNode STREE[5][2][ST_N]={
+ { { UPN("Quick Brace","Brace recharges 1 turn faster.",SK_BRACE,1,-1,0,0,0), UPN("Iron Stance","Brace costs 1 AP less.",SK_BRACE,1,0,-1,0,0),
+     SKN("Immovable","New ability: brace and harden your armor for 3 turns.",SK_IMMOVABLE), STN("Bulk",ST_HP,10,2), PKN("Thorns",P_THORNS), PKN("Last Breath",P_SECOND_WIND) },
+   { UPN("Swift Wreck","Demolish recharges 1 turn faster.",SK_DEMOLISH,1,-1,0,0,0), UPN("Easy Swing","Demolish costs 1 AP less.",SK_DEMOLISH,1,0,-1,0,0),
+     SKN("Breach Bomb","New ability: a thrown charge that blows open walls and enemies.",SK_BREACHBOMB), STN("Heavy Hands",ST_MDMG,10,2), PKN("Grenadier",P_GRENADIER), PKN("Demolition Expert",P_EXPLODE_KILL) } },
+ { { UPN("Ready","Overwatch recharges 1 turn faster.",SK_OVERWATCH,1,-1,0,0,0), UPN("Light Trigger","Overwatch costs 1 AP less.",SK_OVERWATCH,1,0,-1,0,0),
+     SKN("Killshot","New ability: one shot for double damage that always crits.",SK_KILLSHOT), STN("Camouflage",ST_STEALTH,8,2), PKN("Piercing Rounds",P_PIERCE), STN("Ghillie Mind",ST_SIGHT,2,1) },
+   { UPN("Fast Fingers","Fan the Hammer recharges 1 turn faster.",SK_FAN,1,-1,0,0,0), UPN("Slick Hands","Fan the Hammer costs 1 AP less.",SK_FAN,1,0,-1,0,0),
+     SKN("Quickdraw","New ability: reload and fire in one motion.",SK_QUICKDRAW), STN("Nimble",ST_DODGE,5,2), PKN("Ricochet",P_RICOCHET), STN("Gunslinger's Pace",ST_AP,1,1) } },
+ { { UPN("Rapid Deploy","Deploy Turret recharges 1 turn faster per rank.",SK_TURRET,2,-1,0,0,0), UPN("Heavy Turret","Turrets last 50% longer.",SK_TURRET,1,0,0,0,50),
+     SKN("Barricade","New ability: drop instant cover.",SK_BARRICADE), STN("Field Armor",ST_ARMOR,1,1), PKN("Ammo Saver",P_AMMO_SAVER), PKN("Systems Tuning",P_COOLDOWN) },
+   { UPN("Hot Wiring","Overload recharges 1 turn faster.",SK_OVERLOAD,1,-1,0,0,0), UPN("Meltdown","Overload deals 40% more damage per rank.",SK_OVERLOAD,2,0,0,0,40),
+     SKN("Cloak Field","New ability: turn invisible for 2 turns.",SK_CLOAKFIELD), STN("Shadow",ST_STEALTH,10,2), PKN("Corrosive",P_CORROSIVE), PKN("Assassin",P_HUNTER) } },
+ { { UPN("Adrenal Gland","Adrenal Surge recharges 1 turn faster per rank.",SK_ADRENAL,2,-1,0,0,0), UPN("Overdrive","Adrenal Surge gives +1 more AP.",SK_ADRENAL,1,0,0,0,34),
+     SKN("Combat Stims","New ability: a cocktail of accuracy and fury.",SK_STIMS), STN("Bedside Manner",ST_HEAL,15,2), PKN("Toxic Blood",P_TOXBLOOD), STN("Iron Will",ST_HP,15,1) },
+   { UPN("Vent Control","Toxin Cloud recharges 1 turn faster.",SK_TOXCLOUD,1,-1,0,0,0), UPN("Dense Fumes","Toxin Cloud is 50% thicker and reaches 1 further.",SK_TOXCLOUD,1,0,0,1,50),
+     SKN("Acid Flask","New ability: a corrosive splash that melts armor.",SK_ACID), STN("Fire Ward",ST_RFIRE,25,2), PKN("Incendiary",P_INCENDIARY), PKN("Fireproof",P_FIRE_IMMUNE) } },
+ { { UPN("Quick Fold","Riftstep recharges 1 turn faster.",SK_BLINK,1,-1,0,0,0), UPN("Deep Fold","Riftstep reaches 2 tiles further.",SK_BLINK,1,0,0,2,0),
+     SKN("Rift Swap","New ability: trade places with any creature you can see.",SK_SWAP), STN("Elusive",ST_DODGE,6,2), PKN("Fleet",P_FLEET), STN("Rift Engine",ST_AP,1,1) },
+   { UPN("Dominion","Dominate recharges 1 turn faster per rank.",SK_DOMINATE,2,-1,0,0,0), UPN("Puppet Master","Dominate lasts 1 turn longer and reaches 2 further.",SK_DOMINATE,1,0,0,2,34),
+     SKN("Mass Hysteria","New ability: every visible enemy panics.",SK_HYSTERIA), STN("Psi Surge",ST_PSI,10,2), STN("Cruel Insight",ST_CRIT,5,2), PKN("Mind Shatter",P_EXECUTE) } },
+};
+#undef SKN
+#undef UPN
+#undef STN
+#undef PKN
 
 const char* LORE_MAIN=
 "In 3141 the Concord of Bright Worlds held a thousand systems together through the Lattice: a web of jump-gates "
