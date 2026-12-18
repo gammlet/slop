@@ -29,68 +29,70 @@ static void Back(){ Opt("Something else.",[]{ TGo(0); }); }
 static void TalkYsolde(){
   bool first=!(pc.talk[NPC_YSOLDE]&1);
   switch(talkNode){
-    case 0: { static const char* G[3]={"Course is plotted, Captain. Feel free to pretend you chose it.","The reactor's whining again. I've decided it's singing. Badly.","Stars are where we left them. That's the good news."};
-      talkText= first? "You're the new captain. I'm Ysolde. I fly, you shout directions, and we both pretend the hull isn't cracked. It's worked for every captain so far. Right up until it didn't." : G[pc.missions%3];
+    case 0: { static const char* G[3]={"Course is plotted, Captain. Feel free to pretend you chose it.","The drive's whining again. I've decided it's singing. Badly.","Stars are where we left them. That's the good news."};
+      talkText= first? "You're the new captain. I'm Ysolde. Yes, the ears are real. I fly, you shout directions, and we both pretend the hull isn't cracked. It's worked for every captain so far. Right up until it didn't." : G[pc.missions%3];
       Opt("Where can we go from here?",[]{ TGo(1); });
-      Opt("Tell me about the Lattice Gates.",[]{ TGo(2); });
+      Opt("Tell me about the Ward Gates.",[]{ TGo(2); });
       Opt(FavReady(NPC_YSOLDE)?"Can you stretch our fuel? (40 cr)":"Can you stretch our fuel? (wait for the next mission)",[]{ TGo(3); },FavReady(NPC_YSOLDE));
-      if(!first) Opt("You still hear it, don't you? The Murmur.",[]{ TGo(4); });
+      if(!first) Opt("You still feel them, don't you? The Court.",[]{ TGo(4); });
       Opt("Back to work.",[]{ TEnd(); }); } break;
     case 1: { Node& n=NODES[pc.node]; string s="From here we can reach: ";
       bool tr=false,hv=false,gt=false; for(size_t i=0;i<n.links.size();i++){ Node& m=NODES[n.links[i]]; s+=(i?", ":"")+m.name+" ("+NODE_NAME[m.type]+")"; tr|=m.type==N_TRADER; hv|=m.type==N_HIVE; gt|=m.type==N_GATE; }
       if(n.links.empty()) s="Nothing past this point but the gate itself.";
       s+=". ";
       if(tr) s+="There's a trader on the way. Dunna, if we're lucky. She'll rob you, but politely. ";
-      if(hv) s+="One of those is a hive signal. I'd rather we didn't go. You'd rather we did, I expect. ";
+      if(hv) s+="One of those is a Bloom Lab. I'd rather we didn't go. You'd rather we did, I expect. ";
       if(gt) s+="And the gate. Make sure we're ready before we knock. ";
       s+="We have fuel for "+std::to_string(pc.fuel)+" jumps.";
       talkText=s; Opt("Understood.",[]{ TGo(0); }); } break;
-    case 2: talkText="Each gate was tuned by a choir of my people, singing the maths of the jump. When the Murmur began singing back, the choirs couldn't stop. The gates still hold that last note. Break the note and the gate opens.";
+    case 2: talkText="Each gate is a Court seal, a thousand clauses of Ninefold Script saying who may pass. Nobody may, mostly. The seal is bound to a guardian. Kill the guardian and the contract reads as void, and the gate opens.";
       Opt("And past the third gate?",[]{ TGo(21); }); Back(); break;
-    case 21: talkText="The first choir. The heart of it. My sisters, probably. ...So let's go and make them stop singing."; Back(); break;
-    case 3: if(pc.credits>=40){ pc.credits-=40; pc.fuel++; FavUse(NPC_YSOLDE); talkText="I'll run the reactor hot and skim what bleeds off. That's one more jump. Don't stand near the coolant line for a day or two. (+1 fuel)"; }
+    case 21: talkText="The Crown of Spire One. The Court itself. People I used to bow to, probably. ...So let's go and teach them to bow."; Back(); break;
+    case 3: if(pc.credits>=40){ pc.credits-=40; pc.fuel++; FavUse(NPC_YSOLDE); talkText="I'll run the drive hot and skim what bleeds off. That's one more jump. Don't stand near the coolant line for a day or two. (+1 fuel)"; }
       else talkText="That's forty credits of coolant, Captain. We don't have forty credits. We have optimism, and optimism doesn't burn.";
       Back(); break;
-    case 4: talkText="Every day. It's faint, like a song through a wall. I left the choir a year before the Silence. That's the only reason I'm not one of them.";
+    case 4: talkText="Every day. The Court's will sits behind my eyes like a held breath. Akma are bred to obey it. I stopped listening, once, and ran. I won't tell you why. Don't ask twice.";
       Opt("Is that why you fly?",[]{ TGo(41); }); Opt("Will you tell me if it gets louder?",[]{ TGo(42); }); break;
     case 41: talkText=string("Engines are loud. It helps.")+(Story(NPC_YSOLDE)?"  (You understand your pilot a little better. +15 XP)":""); Back(); break;
-    case 42: talkText="...Yes. And if I don't tell you, shoot me before I start singing. Promise me that, Captain."; Opt("I promise.",[]{ TGo(0); }); break;
+    case 42: talkText="...Yes. And if I don't, and I start calling you 'mortal', shoot me. Promise me that, Captain."; Opt("I promise.",[]{ TGo(0); }); break;
   }
 }
 
 static void TalkRivet(){
   bool ok=FavReady(NPC_RIVET); int tier=std::min(4,pc.sector+1);
   switch(talkNode){
-    case 0: talkText= !(pc.talk[NPC_RIVET]&1)? "GREETINGS, CAPTAIN. Rivet is the engineer. Rivet is also the plumber, the electrician and the reason the toilet works. Please do not mention the toilet." : "CAPTAIN. Hull integrity: adequate. Coffee integrity: compromised. How may Rivet assist?";
+    case 0: talkText= !(pc.talk[NPC_RIVET]&1)? "HAIL, CAPTAIN. Rivet is the engineer. Rivet is also the plumber, the electrician and the reason the toilet works. Please do not mention the toilet. The old machines can hear you." : "CAPTAIN. Hull integrity: adequate. Coffee integrity: compromised. The old machines are content. How may Rivet assist?";
       Opt(ok?"Can you improve my gear? (60 cr)":"Can you improve my gear? (wait for the next mission)",[]{ TGo(1); },ok);
       Opt(ok?"Rig me some grenades. (30 cr)":"Rig me some grenades. (wait for the next mission)",[]{ TGo(2); },ok);
       Opt("What were you before the Grey Mare?",[]{ TGo(3); });
       Opt("Carry on.",[]{ TEnd(); }); break;
-    case 1: if(pc.credits>=60){ pc.credits-=60; FavUse(NPC_RIVET); talkText="Rivet has machined a small miracle: "+Give(RandKind(frng.chance(50)?IK_IMPLANT:IK_TRINKET,tier))+". Please do not lick it."; }
+    case 1: if(pc.credits>=60){ pc.credits-=60; FavUse(NPC_RIVET); talkText="Rivet has machined a small miracle: "+Give(RandKind(frng.chance(50)?IK_IMPLANT:IK_TRINKET,tier))+". The old machines have blessed it. Please do not lick it."; }
       else talkText="Insufficient credits. Rivet does not accept hugs as currency. Rivet has checked twice."; Back(); break;
     case 2: if(pc.credits>=30){ pc.credits-=30; FavUse(NPC_RIVET); string a=Give(RandKind(IK_GRENADE,tier)), b=Give(RandKind(IK_GRENADE,tier)); talkText="Two of them: "+a+" and "+b+". Rivet has labelled which end is the dangerous end. It is both ends."; }
       else talkText="Explosives cost money. Rivet could make them out of the coffee machine, but the coffee machine is family."; Back(); break;
-    case 3: talkText="Concord Maintenance Unit RV-7. Rivet cleaned the filters in a gate chamber for sixty-one years. Then the choir stopped singing and nobody came to switch Rivet off. So Rivet switched itself on.";
+    case 3: talkText="Rivet was born in Castra Lucina, under the Overgrowth. Sealed into this armor at age seven, like Rivet's mother and hers. The armor still works. Nobody remembers how. Rivet came out of the jungle to find someone who does.";
       Opt("Why \"Rivet\"?",[]{ TGo(31); }); Back(); break;
-    case 31: talkText=string("The previous captain kept losing rivets. Rivet kept finding them. It became a joke, and Rivet kept the joke.")+(Story(NPC_RIVET)?"  (+15 XP)":""); Back(); break;
+    case 31: talkText=string("The name-plate says RIVETIUS, OPTIO, LEGIO IX. Great-grandfather. The plate has lost some letters. So has the family. Rivet kept what was left.")+(Story(NPC_RIVET)?"  (+15 XP)":""); Back(); break;
   }
 }
 
 static void TalkDoc(){
   bool ok=FavReady(NPC_DOC); int miss=pc.maxhp-pc.hp;
   switch(talkNode){
-    case 0: talkText= pc.hp<pc.maxhp/2? "You look like a Husk chewed on you and spat out the bad parts. Sit down before you fall down." : (!(pc.talk[NPC_DOC]&1)? "Halloran. I'm the surgeon, the pharmacist and the morgue, depending on how your day goes. Sit. Don't bleed on the good floor." : "Sit. Don't bleed on the good floor.");
+    case 0: talkText= pc.hp<pc.maxhp/2? "You look like a Glasshound chewed on you and spat out the bad parts. Sit down before you fall down." : (!(pc.talk[NPC_DOC]&1)? "Halloran. I'm the surgeon, the pharmacist, the Bloom purge and the morgue, depending on how your day goes. Sit. Don't bleed on the good floor." : "Sit. Don't bleed on the good floor.");
       Opt(ok?"Patch me up.":"Patch me up. (wait for the next mission)",[]{ TGo(1); },ok&&miss>0);
       Opt("Got anything stronger? (25 cr)",[]{ TGo(2); });
-      Opt("What does the Murmur do to people?",[]{ TGo(3); });
+      { int cost=10+pc.bloom*2; Opt(pc.bloom>0? "Purge my Bloom. (Bloom "+std::to_string(pc.bloom)+", "+std::to_string(cost)+" cr)" : string("Purge my Bloom. (you're clean)"),[]{ TGo(5); },pc.bloom>0&&pc.credits>=cost); }
+      Opt("What does the Bloom do to people?",[]{ TGo(3); });
       Opt("Why are you out here, Doc?",[]{ TGo(4); });
       Opt("Later.",[]{ TEnd(); }); break;
     case 1: { int h=std::min(miss,20+5*pc.sector); pc.hp+=h; FavUse(NPC_DOC); talkText="There. The stitches are ugly but they'll hold. (+"+std::to_string(h)+" HP) That one was free. The next one goes on your tab."; Back(); } break;
     case 2: if(pc.credits>=25){ pc.credits-=25; talkText="Here: "+Give(RandKind(IK_DRUG,std::min(4,pc.sector+1)))+". Don't mix it with anything. Especially not with me."; }
       else talkText="Twenty-five credits. I'm not running a charity. I'm running a very small, very tired hospital."; Back(); break;
-    case 3: talkText="It doesn't kill you. That's the cruel part. It turns the body into a speaker and plays its song through you until you wear out. Husks are what's left when the song has nothing more to say. Burn them. Fire is the one thing it can't sing over."; Back(); break;
-    case 4: talkText="I was a Concord field surgeon. At Corvid I amputated a whole hospital's worth of infected limbs before they told us it was in the blood, not the bite. Out here nobody asks me for papers.";
+    case 3: talkText="Magic soaks in like rain into concrete. A little and you see colours that aren't there. More and you grow crystal where skin should be. Too much and you're one of the Bloomed: all appetite, no person. Burn them. Fire still works on them. Fire works on most things."; Back(); break;
+    case 4: talkText="I ran a clinic behind a noodle stall on Undertier Nine. Stitches, bullets, Bloom purges, no names. Then I purged a Triad Dragonhead's favourite nephew and the nephew didn't survive the purge. Out here nobody asks me for permits.";
       Opt("That's grim.",[]{ TGo(41); }); break;
+    case 5: { int cost=10+pc.bloom*2; if(pc.credits>=cost&&pc.bloom>0){ pc.credits-=cost; pc.bloom=0; Recalc(); talkText="Lie still. This is going to feel like swallowing a cold coin the size of your head. ...There. Clean as a Spire window. (Bloom 0, -"+std::to_string(cost)+" cr)"; } else talkText="Come back when you've got something to purge, and the coin to pay for it."; Back(); } break;
     case 41: talkText=string("That's medicine, Captain.")+(Story(NPC_DOC)?"  (+15 XP)":""); Back(); break;
   }
 }
@@ -98,17 +100,17 @@ static void TalkDoc(){
 static void TalkSqueak(){
   bool ok=FavReady(NPC_SQUEAK);
   static const char* R[]={
-    "Reavers keep their fuel barrels close to them. Squeak would shoot the barrels. From far away. Very far.",
-    "Break a window and space eats whoever's standing next to it. Not you! Hold onto something.",
-    "Husks hate fire. Everything hates fire, but Husks hate it extra.",
-    "Water and shock guns are friends. Wet Reavers are crispy Reavers.",
-    "Hack the turrets! Turrets don't care who they shoot. Only who the boss is.",
+    "Triads keep their lantern-oil barrels close to them. Squeak would shoot the barrels. From far away. Very far.",
+    "Break a window and the outside eats whoever's standing next to it. Not you! Hold onto something.",
+    "Bloomed hate fire. Everything hates fire, but Bloomed hate it extra.",
+    "Water and shock guns are friends. Wet Triads are crispy Triads.",
+    "Crack the totems! Totems don't care who they shoot. Only who holds the seal.",
     "Gas plus a spark goes boom. Squeak learned this the hard way. Squeak's whiskers grew back.",
     "Close the door behind you. Most things forget about you if they can't see you.",
     "Kick a table over and duck behind it. Tables are honest cover.",
-    "Some survivors in the derelicts are people. Some are... humming. Look them in the eyes first.",
+    "Some survivors in the ruins are people. Some are... glittering. Look them in the eyes first.",
     "Dunna pays better than the Fabricator. And Dunna loves a haggle.",
-    "Skrit fit in vents. Other people don't. Squeak says this with love.",
+    "Paleborn fit in vents. Other people don't. Squeak says this with love.",
     "Smoke blocks eyes. Throw smoke, walk past the turrets, feel clever."};
   switch(talkNode){
     case 0: talkText= !(pc.talk[NPC_SQUEAK]&1)? "Eep! Not a stowaway! Squeak is... ballast. Useful ballast! Squeak fits anywhere. Squeak knows things." : "Captain-boss! Squeak has rumours, Squeak has trinkets, and Squeak has stolen nothing. Promise.";
@@ -119,7 +121,7 @@ static void TalkSqueak(){
     case 1: talkText=R[frng.range(0,11)]; Opt("Another one.",[]{ TGo(1); }); Back(); break;
     case 2: if(pc.credits>=25){ pc.credits-=25; FavUse(NPC_SQUEAK); talkText="Squeak found this: "+Give(RandomLoot(std::min(4,pc.sector+1),0))+". Squeak did not take it from anyone who will notice."; }
       else talkText="Twenty-five credits, Captain-boss! Squeak has expenses. Cheese is not free in space."; Back(); break;
-    case 3: talkText="The lab vats on Concord Hollow-9. They made us to clean reactor vents. Then the Concord fell, the vats kept going, and nobody fed us. Squeak ate a lot of cable. Then Squeak found your ship. Warm ship. Good ship.";
+    case 3: talkText="The pens in the Pale. The Elves made Squeak's kind to sniff out Bloom. Then they wanted to see how much Bloom Squeak could eat. Squeak grew a crystal. Then Squeak chewed through the fence and found your ship. Warm ship. Good ship.";
       Opt("You can stay.",[]{ TGo(31); }); Back(); break;
     case 31: talkText=string("!!! Squeak will be the best ballast you've ever had!")+(Story(NPC_SQUEAK)?"  (+15 XP)":""); Back(); break;
     case 4: talkText="Squeak was warming it for you!"; Opt("Out.",[]{ TEnd(); }); break;
@@ -129,40 +131,40 @@ static void TalkSqueak(){
 static void TalkBrannoc(){
   bool ok=FavReady(NPC_BRANNOC); int xp=20+10*pc.sector;
   switch(talkNode){
-    case 0: talkText= !(pc.talk[NPC_BRANNOC]&1)? "Brannoc. I keep the guns clean and the crew alive, in that order. You give the orders. I'll tell you which ones are stupid." : "Captain. The armory is in order. Mostly. Someone has been chewing the cable ties.";
+    case 0: talkText= !(pc.talk[NPC_BRANNOC]&1)? "Brannoc, late of the Talons. I keep the guns clean and the crew alive, in that order. You give the orders. I'll tell you which ones are stupid." : "Captain. The armory is in order. Mostly. Someone has been chewing the cable ties.";
       Opt(ok?"Teach me something.":"Teach me something. (wait for the next mission)",[]{ TGo(1); },ok);
       Opt("I need ammo. (15 cr for 20)",[]{ TGo(2); });
-      Opt("Tell me about the pits.",[]{ TGo(3); });
+      Opt("Tell me about the Talons.",[]{ TGo(3); });
       Opt("Dismissed.",[]{ TEnd(); }); break;
-    case 1: GainXP(xp); FavUse(NPC_BRANNOC); talkText="Again. Elbow up. Again. ...Good. You fight like someone who wants to live. That's the only style that matters. (+"+std::to_string(xp)+" XP)"; Back(); break;
+    case 1: GainXP(xp); FavUse(NPC_BRANNOC); talkText="Again. Shield up. Again. ...Good. You fight like someone who wants to live. That's the only style that matters. (+"+std::to_string(xp)+" XP)"; Back(); break;
     case 2: if(pc.credits>=15){ pc.credits-=15; pc.ammo+=20; talkText="Twenty rounds. Count them back to me when you're done. Empty casings are fine. (+20 ammo)"; }
       else talkText="No credits, no rounds. I like you, Captain. I don't like you that much."; Back(); break;
-    case 3: talkText="I was born in Garrow's Pit. Ninety-one fights. You don't win ninety-one fights, Captain. You just don't lose them. Then the Reavers bought the Pit, and I bought a shuttle with my teeth.";
+    case 3: talkText="Twenty years with the Talons on the Ark Aquila. Ninety-one sorties against the Court. You don't win ninety-one sorties, Captain. You just don't lose them. Then the Doves won a vote, and I bought a shuttle with my teeth.";
       Opt("With your teeth?",[]{ TGo(31); }); Back(); break;
-    case 31: talkText=string("Gold teeth. The pit champion's prize. I kept two.")+(Story(NPC_BRANNOC)?"  (+15 XP)":""); Back(); break;
+    case 31: talkText=string("Gold teeth. The Senate pays its heroes in gold teeth, when it pays at all. I kept two.")+(Story(NPC_BRANNOC)?"  (+15 XP)":""); Back(); break;
   }
 }
 
 static void TalkDunna(){
   bool ok=FavReady(NPC_DUNNA);
   switch(talkNode){
-    case 0: talkText= !(pc.talk[NPC_DUNNA]&1)? "Welcome, welcome, star-child. Wipe your boots, the void gets into everything. Mother Dunna has what you need, and a few things you don't know you need yet." : "Back again, dearie? Good. The void is lonely, and my prices are fair. Mostly.";
+    case 0: talkText= !(pc.talk[NPC_DUNNA]&1)? "Welcome, welcome, star-child. Wipe your boots, the Bloom gets into everything. Mother Dunna has what you need, and a few things you don't know you need yet." : "Back again, dearie? Good. My beard was twitching, and it's never wrong about customers. My prices are fair. Mostly.";
       Opt("Show me your wares.",[]{ talkNpc=-1; traderMode=true; ov=OV_SHOP; });
       Opt(ok?"Let's haggle.":"Let's haggle. (she's still smirking from last time)",[]{ TGo(1); },ok);
-      Opt("Any news from the holds?",[]{ TGo(2); });
+      Opt("Any news from Hadal?",[]{ TGo(2); });
       Opt("Goodbye.",[]{ TEnd(); }); break;
-    case 1: { FavUse(NPC_DUNNA); int ch=45+(RACES[pc.race].name=="Kharn"?35:0);
-      if(frng.chance(ch)){ static const int K[3]={IK_MED,IK_DRUG,IK_GRENADE}; talkText="Hah! Either you have Kharn blood or Kharn nerve. Take this, on the house: "+Give(RandKind(K[frng.range(0,2)],std::min(4,pc.sector+1)))+"."; }
-      else talkText="Mother Dunna has haggled with Reaver warlords and Concord auditors, little one. Sit down. Have some tea. Pay full price.";
+    case 1: { FavUse(NPC_DUNNA); int ch=45+(RACES[pc.race].name=="Gwantso"?35:0);
+      if(frng.chance(ch)){ static const int K[3]={IK_MED,IK_DRUG,IK_GRENADE}; talkText="Hah! Either you have Gwantso blood or Gwantso nerve. Take this, on the house: "+Give(RandKind(K[frng.range(0,2)],std::min(4,pc.sector+1)))+"."; }
+      else talkText="Mother Dunna has haggled with Triad Dragonheads and Court auditors, little one. Sit down. Have some tea. Pay full price.";
       Back(); } break;
-    case 2: talkText="The holds are sealed and the old mines are full of singing. My sons dig new tunnels and the song finds them anyway. So I sell guns to people who walk towards it. People like you, dearie."; Back(); break;
+    case 2: talkText="Hadal is cold and quiet, the way we like it. The Court sends envoys, we serve them cold tea, they leave. But the Spires buy more ink-draughts every month. Something up there is blooming. So I sell guns to people who walk towards it. People like you, dearie."; Back(); break;
   }
 }
 
 static void TurnHusk(int ui){
   if(ui<=0||ui>=(int)U.size()||!U[ui].alive) return; Unit& u=U[ui];
   u.def=E_HUSK; u.team=1; u.aware=true; u.look=-1; u.maxhp=u.hp=ENEMIES[E_HUSK].hp+6; u.maxap=ENEMIES[E_HUSK].ap; u.flash=0.4f;
-  Burst(u.x*16+8.f,u.y*16+8.f,16,P::toxic); Log("The survivor starts humming...",P::blood); Pop(u.x,u.y,"!!",P::blood); SHAKE=std::max(SHAKE,3.f);
+  Burst(u.x*16+8.f,u.y*16+8.f,16,P::toxic); Log("The survivor starts to bloom...",P::blood); Pop(u.x,u.y,"!!",P::blood); SHAKE=std::max(SHAKE,3.f);
 }
 static void TalkSurvivor(){
   uint32_t s=talkSeed; bool infected=(s%3)==0; string name=SURV_NAMES[s%10]; int& fl=survFlags[s];
@@ -176,17 +178,17 @@ static void TalkSurvivor(){
       Opt("Stick with me. We fight our way out.",[]{ TGo(4); },live);
       Opt("Hand over your gear.",[]{ TGo(5); },live);
       Opt("Stay hidden. I'll come back for you.",[]{ TEnd(); }); break;
-    case 1: talkText=name+". I ran cargo on this hulk. The others started humming in their sleep. Then they stopped sleeping."+(infected?" It was beautiful, actually. You'd understand if you heard it.":" I locked myself in. I could hear them through the wall, all night."); Back(); break;
+    case 1: talkText=name+". I ran cargo through this place. The others started glowing in their sleep. Then they stopped sleeping."+(infected?" It was beautiful, actually. You'd understand if you saw it.":" I locked myself in. I could hear them through the wall all night, chiming like glass."); Back(); break;
     case 2: { fl|=1; bool sees= pc.race==3||pc.cls==4||frng.chance(55);
-      if(sees&&infected){ fl|=2; talkText="Their pupils swell and shrink in a slow rhythm, in time with something you can't hear. Whatever "+name+" was, the song is already inside."; Opt("End it, quickly.",[]{ if(talkUnit>0&&talkUnit<(int)U.size()&&U[talkUnit].alive){ KillUnit(talkUnit,0); GainXP(15); Log("You end it before the song does.",P::dim); } TEnd(); }); Opt("Back away slowly.",[]{ TEnd(); }); }
+      if(sees&&infected){ fl|=2; talkText="Their pupils glitter. Fine crystal is creeping across the whites of their eyes, pulsing to something you can't feel. Whatever "+name+" was, the Bloom is already inside."; Opt("End it, quickly.",[]{ if(talkUnit>0&&talkUnit<(int)U.size()&&U[talkUnit].alive){ KillUnit(talkUnit,0); GainXP(15); Log("You end it before the Bloom does.",P::dim); } TEnd(); }); Opt("Back away slowly.",[]{ TEnd(); }); }
       else if(sees){ fl|=4; talkText="Scared, exhausted and human. Whatever is out there, it isn't in here."; Back(); }
       else { talkText="You can't tell. Their eyes are bloodshot and darting around. That could mean anything."; Back(); } } break;
     case 3: { for(size_t i=0;i<pc.pack.size();i++) if(ITEMS[pc.pack[i].id].kind==IK_MED){ if(--pc.pack[i].n<=0) pc.pack.erase(pc.pack.begin()+i); break; }
-      if(infected){ talkText="They take the medkit, and smile, and the smile keeps going. \"The song says thank you.\""; TurnHusk(talkUnit); Opt("...",[]{ TEnd(); }); }
-      else { GainXP(15); talkText="Thank you. Thank you. Here, I took this off the deck chief before... before. You'll use it better than me: "+Give(RandomLoot(std::min(4,pc.sector+1),MS.faction))+". (+15 XP)"; fl|=4; Back(); } } break;
+      if(infected){ talkText="They take the medkit, and smile, and the smile keeps going. \"The Bloom says thank you.\""; TurnHusk(talkUnit); Opt("...",[]{ TEnd(); }); }
+      else { GainXP(15); talkText="Thank you. Thank you. Here, I took this off the block warden before... before. You'll use it better than me: "+Give(RandomLoot(std::min(4,pc.sector+1),MS.faction))+". (+15 XP)"; fl|=4; Back(); } } break;
     case 4: if(infected){ talkText="\"Yes. Together. All of us, together...\""; TurnHusk(talkUnit); Opt("...",[]{ TEnd(); }); }
       else { Unit& u=U[talkUnit]; u.team=2; u.aware=true; talkText="All right. All right! I can shoot. I think I can shoot. Get me to the extraction point and I'll make it worth your while."; Log(name+" joins you.",P::shock); Opt("Stay close.",[]{ TEnd(); }); } break;
-    case 5: if(infected){ talkText="They stop shaking. They stand up straight, very slowly, and start to hum."; TurnHusk(talkUnit); Opt("...",[]{ TEnd(); }); }
+    case 5: if(infected){ talkText="They stop shaking. They stand up straight, very slowly, and start to glow."; TurnHusk(talkUnit); Opt("...",[]{ TEnd(); }); }
       else { Unit& u=U[talkUnit]; AddLoot(u.x,u.y,RandomLoot(std::min(4,pc.sector+1),MS.faction)); u.alive=false; talkText="\"Take it. Just... take it.\" They drop a bag and bolt into the dark. You feel slightly worse about yourself."; Log(name+" drops their gear and runs.",P::dim); Opt("Leave.",[]{ TEnd(); }); } break;
   }
 }

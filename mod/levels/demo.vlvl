@@ -108,9 +108,9 @@ props
 27 10 terminal
 32 10 locker
 units
-19 8 Husk 1 0
-29 7 Reaver_Thug 1 0
-28 10 Reaver_Gunner 1 0
+19 8 Bloomed 1 0
+29 7 Triad_Enforcer 1 0
+28 10 Triad_Gunner 1 0
 21 7 Scout_Drone 1 0
 decor
 30 7 reactor_pillar 0 1

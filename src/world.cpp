@@ -209,8 +209,13 @@ void GenMission(uint32_t seed,int nodeType,int depth,int faction,bool boss){
     return -1;
   };
   // environment: picked per mission, weighted by who lives here
-  { static const int EW[3][3]={{ENV_HULL,ENV_BIO,ENV_CRYO},{ENV_SCRAP,ENV_HULL,ENV_REACTOR},{ENV_FOUNDRY,ENV_REACTOR,ENV_CRYO}};
-    MS.env=EW[std::max(0,std::min(2,faction))][rng.range(0,2)]; }
+  // (LORE.md) Bloomed haunt the Pale, the Overgrowth and the Essence Wells; Triads run the Undertiers and the Ark's scrap decks;
+  // the Court holds the Spire tiers. Sector 2 is Lucina (mostly Overgrowth), sector 3 is the Crown of Spire One.
+  { static const int EW[3][3]={{ENV_SCRAP,ENV_BIO,ENV_REACTOR},{ENV_HULL,ENV_HULL,ENV_FOUNDRY},{ENV_CRYO,ENV_REACTOR,ENV_SCRAP}};
+    MS.env=EW[std::max(0,std::min(2,faction))][rng.range(0,2)];
+    if(pc.sector==2&&rng.chance(60)) MS.env=ENV_BIO;
+    if(pc.sector>=3&&rng.chance(60)) MS.env= faction==F_MURMUR? ENV_REACTOR : ENV_CRYO;
+    if(boss&&pc.sector>=3) MS.env=ENV_CRYO; }
   // ---- room themes: every room gets a purpose, its own furniture layout and floor dressing
   vector<uint8_t> theme(RR.size(),RT_HALL);
   { vector<int> big={RT_CARGO,RT_ENGINE,RT_MESS,RT_HYDRO,RT_LAB}, small={RT_QUARTERS,RT_MEDBAY,RT_LAB,RT_ARMORY,RT_QUARTERS,RT_BRIDGE,RT_MESS,RT_HALL};
@@ -335,8 +340,13 @@ void GenMission(uint32_t seed,int nodeType,int depth,int faction,bool boss){
     int bd = faction==F_MURMUR?E_BROOD: faction==F_REAVER?E_CHIEF:E_PRIME;
     int bi=place(bd,objR,1); if(bi<0){ SpawnUnit(bd,RR[objR].cx(),RR[objR].cy(),1,depth); bi=(int)U.size()-1; }
     U[bi].boss=true; MS.bossIdx=bi;
-    if(pc.sector>=3&&bd==E_BROOD){ /* final boss gets more hp */ U[bi].maxhp=U[bi].hp=U[bi].hp*3/2; }
+    if(pc.sector>=3&&bd==E_PRIME){ /* final boss (the Keonagma) gets more hp */ U[bi].maxhp=U[bi].hp=U[bi].hp*3/2; }
   }
+  // (LORE.md) Lucina's Overgrowth: pockets where time runs slow (blue) or fast (gold)
+  if(MS.env==ENV_BIO){ int n=rng.range(4,7);
+    for(int k=0,tries=0;k<n&&tries<200;tries++){ int x=rng.range(2,MW-3), y=rng.range(2,MH-3); if(At(x,y).t!=T_FLOOR||(x==U[0].x&&y==U[0].y)) continue;
+      uint8_t tz=(uint8_t)(rng.chance(50)?1:2); int r=rng.range(0,1);
+      for(int j=-r;j<=r;j++) for(int i=-r;i<=r;i++){ Cell& c=At(x+i,y+j); if(c.t==T_FLOOR&&!(x+i==U[0].x&&y+j==U[0].y)) c.tz=tz; } k++; } }
   ComputeFOV();
 }
 

@@ -148,7 +148,7 @@ enum RoomTheme:uint8_t{RT_HALL,RT_QUARTERS,RT_MESS,RT_CARGO,RT_MEDBAY,RT_LAB,RT_
 // non-blocking floor decoration (Cell.deco); purely visual
 enum Deco:uint8_t{DC_NONE,DC_RUG,DC_HAZARD,DC_CABLE,DC_DRAIN,DC_PAPERS,DC_BONES,DC_OIL,DC_ARROW,DC_GRILLE,DC_LIGHTSTRIP,DC_CRACKS,DC_SEAT,DC_COUNT};
 extern const char* RT_NAME[RT_COUNT];
-struct Cell{ uint8_t t=T_SPACE,p=0,ps=0,fire=0,gas=0,smoke=0,decal=0,elec=0,var=0,rt=0,deco=0; bool seen=false,vis=false; int16_t room=-1; };
+struct Cell{ uint8_t t=T_SPACE,p=0,ps=0,fire=0,gas=0,smoke=0,decal=0,elec=0,var=0,rt=0,deco=0,tz=0; /* tz: Overgrowth time pocket 1=slow 2=fast */ bool seen=false,vis=false; int16_t room=-1; };
 extern Cell M[MW*MH];
 inline bool InB(int x,int y){ return x>=0&&y>=0&&x<MW&&y<MH; }
 inline Cell& At(int x,int y){ return M[y*MW+x]; }
@@ -192,6 +192,7 @@ void AddLoot(int x,int y,Inst it);
 void Alert(int x,int y,int radius);
 int Dist(int x1,int y1,int x2,int y2);
 bool IsElectronic(int x,int y);
+void AddBloom(int amt,const char* why=nullptr); int AmbientBloom(int env); void BloomTick(); // magic-radiation exposure
 
 // ---------------------------------------------------------------- player
 enum Eq{EQ_W1,EQ_W2,EQ_ARMOR,EQ_HELM,EQ_IMP1,EQ_IMP2,EQ_TR1,EQ_TR2,EQ_CARM,EQ_CLEG,EQ_CCORE,EQ_COPTIC,EQ_COUNT};
@@ -206,6 +207,7 @@ struct Player{
   int talk[NPC_COUNT]={}, talkSec[NPC_COUNT]={}; // dialogue flags + sector of last favour
   int tr[CT_N]={}, sr[ST_N]={}, tp=0, sp=0; // talent ranks (class / subclass tree) and unspent points
   int ccd[4]={}; // cybernetic ability cooldowns (arm, leg, core, optic)
+  int bloom=0; // magic exposure 0-100 (LORE.md: Bloom)
   int scanT=0, moveFree=0, pendingLevels=0; bool firstTurn=false; int shopSeed=1; int regenT=0;
 };
 extern Player pc;
@@ -302,6 +304,7 @@ void MUS_Capture(float* out,int frames); void MUS_Reset(); bool MUS_SaveWav(cons
 // usual 16 per tile, but every tile is painted from 32x32 source pixels.
 void PXA_Build();
 void PXA_Tile(int x,int y,float px,float py,Color shade);   // floor/wall/door/etc for cell (x,y), autotiled from neighbours
+void PXA_TimePocket(int tz,float px,float py,float t);   // Overgrowth time pocket overlay (pixel view)
 void PXA_Deco(int x,int y,float px,float py,Color shade);   // Cell.deco + environment floor dressing (drawn after tiles)
 void PXA_Prop(int x,int y,float px,float py,Color shade);   // Cell.p (all props incl. furniture), may overhang upwards
 void PXA_WallTop(int x,int y,float px,float py,Color shade);// optional pass after props: wall caps/overhangs for depth

@@ -5,11 +5,11 @@ Rng rng, frng;
 vector<ItemDef> ITEMS; vector<int> TIERS[5];
 vector<RaceDef> RACES; vector<ClassDef> CLASSES; vector<EnemyDef> ENEMIES;
 
-const char* STAT_NAME[ST_COUNT]={"Max HP","Action Points","Accuracy","Dodge","Armor","Melee Damage","Ranged Damage","Crit Chance","Sight","Stealth","Hacking","Healing","Fire Resist","Toxin Resist","Shock Resist","Psi"};
+const char* STAT_NAME[ST_COUNT]={"Max HP","Action Points","Accuracy","Dodge","Armor","Melee Damage","Ranged Damage","Crit Chance","Sight","Stealth","Hacking","Healing","Fire Resist","Toxin Resist","Shock Resist","Essence"};
 const bool STAT_ISPCT[ST_COUNT]={0,0,0,0,0,1,1,1,0,0,0,1,1,1,1,0};
-const char* DT_NAME[]={"Kinetic","Fire","Shock","Toxin","Psi","Blast"};
+const char* DT_NAME[]={"Kinetic","Fire","Shock","Toxin","Essence","Blast"};
 const char* IK_NAME[]={"Weapon","Armor","Helmet","Implant","Trinket","Medical","Drug","Grenade","Tool","Ammo","Fuel","Cybernetic"};
-const char* FACTION_NAME[3]={"The Murmur","Reaver Clans","Concord Machines"};
+const char* FACTION_NAME[3]={"The Bloomed","Lantern Triads","The Thousand-Year Court"};
 const char* EQ_NAME[EQ_COUNT]={"Primary","Sidearm","Armor","Helmet","Implant","Implant","Trinket","Trinket","C-Arm","C-Leg","Core","Optic"};
 
 PerkDef PERKS[P_COUNT]={
@@ -20,7 +20,7 @@ PerkDef PERKS[P_COUNT]={
  {"Cinder","Cinder","Hits have a 35% chance to set the target's tile ablaze."},
  {"Arc","Arc","Hits deal +4 shock damage that arcs through water."},
  {"Ghoststep","Ghost","Once per mission, right-click a wall to step through it."},
- {"Whisperlock","Whisper","Locked doors and lockers open at your touch."},
+ {"Whisperlock","Whisper","Locked doors, lockers and minor wards open at your touch."},
  {"Burrower","Burrow","You can crawl through maintenance vents."},
  {"Last Breath","Lazarus","Once per mission, survive a lethal blow at 1 HP."},
  {"Hush","Hush","Your attacks make no noise."},
@@ -42,7 +42,7 @@ PerkDef PERKS[P_COUNT]={
  {"Reaper","Reaper","Melee attacks also strike every adjacent enemy."},
  {"Ram","Ram","Hits shove the target one tile away."},
  {"Headsman","Headsman","Double damage against targets under 25% HP."},
- {"Choir-Sight","Choir","Sense enemies within 8 tiles through walls."},
+ {"Bloom-Sight","Bloom","Sense the Essence of enemies within 8 tiles, through walls."},
  {"Overclock","Overclock","+2 AP on the first turn of every mission."},
  {"Rot","Rot","Hits permanently strip 1 armor from the target."},
  {"Concuss","Concuss","Hits have a 15% chance to stun."},
@@ -56,20 +56,20 @@ SkillDef SKILLS[SK_COUNT]={
  {"-","",0,0,0,TG_SELF},
  {"Shoulder Charge","Dash up to 4 tiles into an enemy: +50% melee hit, knockback 2 and stun.",3,3,4,TG_ENEMY},
  {"Brace","Halve all damage you take until your next turn.",2,3,0,TG_SELF},
- {"Demolish","Smash an adjacent wall, door, window or prop to rubble. Hull walls breach to vacuum.",3,2,1,TG_TILE},
+ {"Demolish","Smash an adjacent wall, door, window or prop to rubble. Outer walls breach to vacuum.",3,2,1,TG_TILE},
  {"Aimed Shot","Fire with +35 accuracy and a guaranteed critical hit.",1,2,0,TG_ENEMY},
  {"Overwatch","The first hostile that moves in your sight gets shot.",2,2,0,TG_SELF},
  {"Fan the Hammer","Fire once at every visible hostile in range (-10 accuracy).",4,3,0,TG_SELF},
- {"Remote Hack","Hack a terminal, door, locker, turret or drone from up to 7 tiles.",2,2,7,TG_TILE},
+ {"Ward Crack","Crack the ward on a terminal, door, locker, totem or wisp from up to 7 tiles.",2,2,7,TG_TILE},
  {"Deploy Turret","Place an allied auto-turret that fights for 8 turns.",3,5,2,TG_TILE},
- {"Overload","Make a terminal, generator, barrel, turret, drone or mech explode.",3,3,7,TG_TILE},
+ {"Overload","Make a terminal, generator, barrel, totem, wisp or golem explode.",3,3,7,TG_TILE},
  {"Field Patch","Heal 35% max HP and cure bleeding, burning and poison.",2,3,0,TG_SELF},
  {"Adrenal Surge","Gain 3 AP immediately.",0,4,0,TG_SELF},
  {"Toxin Cloud","Flood an area with choking gas. You are immune.",3,3,6,TG_TILE},
- {"Mind Spike","Psi damage that ignores armor and walls of flesh. May stun.",2,1,8,TG_ENEMY},
- {"Riftstep","Teleport to any visible tile within 5.",1,2,5,TG_TILE},
- {"Dominate","Turn an enemy into your puppet for 3 turns.",3,5,6,TG_ENEMY},
- {"Ground Slam","Smash the deck: 8-12 damage to every enemy within reach, and stun them.",3,4,1,TG_SELF},
+ {"Elemental Lance","A recombined bolt of raw Essence that ignores armor. May stun.",2,1,8,TG_ENEMY},
+ {"Flowstep","Pour yourself through Water and Wood to any visible tile within 5.",1,2,5,TG_TILE},
+ {"Binding Seal","Press a Metal-and-Earth seal on an enemy's mind: your puppet for 3 turns.",3,5,6,TG_ENEMY},
+ {"Ground Slam","Smash the floor: 8-12 damage to every enemy within reach, and stun them.",3,4,1,TG_SELF},
  {"War Cry","Enemies within 5 panic and lose their next turn (not bosses). +2 Armor for 2 turns.",2,5,5,TG_SELF},
  {"Immovable","Brace and gain +3 Armor for 3 turns.",1,5,0,TG_SELF},
  {"Breach Bomb","Throw a charge: 14 blast damage around the target and blow open any wall there.",3,4,4,TG_TILE},
@@ -78,17 +78,17 @@ SkillDef SKILLS[SK_COUNT]={
  {"Killshot","One shot for double damage that always crits.",3,5,0,TG_ENEMY},
  {"Quickdraw","Instantly reload and fire a free shot.",1,3,0,TG_ENEMY},
  {"Arc Discharge","10 + Hack/4 shock damage; electrifies any water around the target.",2,3,6,TG_ENEMY},
- {"Blackout","Fry machines within 6 (stunned 2 turns); organics have a 30% chance to be stunned.",3,5,6,TG_SELF},
+ {"Blackout","A ward-breaking pulse: constructs within 6 are stunned 2 turns; the living have a 30% chance to be stunned.",3,5,6,TG_SELF},
  {"Barricade","Drop a cover crate on an empty tile within 2.",2,3,2,TG_TILE},
  {"Cloak Field","Bend light around you: cloaked for 2 turns.",2,5,0,TG_SELF},
  {"Toxin Dart","6-9 toxin damage and poison for 4 turns.",2,2,6,TG_ENEMY},
  {"Triage Field","Heal 20% max HP; allies within 3 heal 50%.",2,4,3,TG_SELF},
  {"Combat Stims","+20 Accuracy and +25% melee damage for 3 turns.",1,5,0,TG_SELF},
  {"Acid Flask","Corrosive splash: 8-12 toxin damage around the target and -3 armor.",3,3,5,TG_TILE},
- {"Psychic Scream","6 + Psi/4 psi damage to every enemy within 3; 30% stun.",3,4,3,TG_SELF},
- {"Gravity Well","Pull every enemy within 3 of a point toward it and stun them.",3,4,6,TG_TILE},
- {"Rift Swap","Swap places with a visible creature within 6; enemies are stunned.",1,3,6,TG_ENEMY},
- {"Mass Hysteria","Every visible non-boss enemy panics for 2 turns.",4,6,0,TG_SELF},
+ {"Five-Fold Burst","Release all five elements at once: 6 + Essence/4 essence damage to every enemy within 3; 30% stun.",3,4,3,TG_SELF},
+ {"Earthpull","Make the ground hungry: pull every enemy within 3 of a point toward it and stun them.",3,4,6,TG_TILE},
+ {"Tide Swap","Trade places with a visible creature within 6 like water finding its level; enemies are stunned.",1,3,6,TG_ENEMY},
+ {"Seal of Dread","Brand the air with a seal of terror: every visible non-boss enemy panics for 2 turns.",4,6,0,TG_SELF},
 };
 
 // ================================================================ talent trees
@@ -101,7 +101,7 @@ TNode CTREE[5][CT_N]={
  { // Breacher
   UPN("Long Charge","Shoulder Charge reaches 1 tile further per rank.",SK_CHARGE,2,0,0,1,0),
   UPN("Battering Ram","Shoulder Charge hits 25% harder per rank.",SK_CHARGE,2,0,0,0,25),
-  SKN("Ground Slam","New ability: smash the deck, damaging and stunning every adjacent enemy.",SK_SLAM),
+  SKN("Ground Slam","New ability: smash the floor, damaging and stunning every adjacent enemy.",SK_SLAM),
   UPN("Aftershock","Ground Slam reaches 2 tiles, hits 40% harder and recharges 1 turn faster.",SK_SLAM,1,-1,0,1,40),
   STN("Thick Skull",ST_HP,8,3), STN("Plated",ST_ARMOR,1,2),
   SKN("War Cry","New ability: a roar that makes nearby enemies panic and hardens your armor.",SK_WARCRY),
@@ -116,16 +116,16 @@ TNode CTREE[5][CT_N]={
   SKN("Steady Breath","New ability: slow your breathing for a big accuracy bonus.",SK_STEADY),
   UPN("Dead Calm","Steady Breath is 50% stronger and recharges 2 turns faster.",SK_STEADY,1,-2,0,0,50),
   STN("Marksman",ST_RDMG,8,3), PKN("Double Tap",P_DOUBLE_TAP), STN("Precision",ST_CRIT,4,2), PKN("Executioner",P_EXECUTE) },
- { // Technician
-  UPN("Long Range","Remote Hack reaches 2 tiles further.",SK_RHACK,1,0,0,2,0),
-  UPN("Fast Exploit","Remote Hack costs 1 AP less and recharges 1 turn faster.",SK_RHACK,1,-1,-1,0,0),
+ { // Wardbreaker (Technician)
+  UPN("Long Range","Ward Crack reaches 2 tiles further.",SK_RHACK,1,0,0,2,0),
+  UPN("Fast Exploit","Ward Crack costs 1 AP less and recharges 1 turn faster.",SK_RHACK,1,-1,-1,0,0),
   SKN("Arc Discharge","New ability: throw lightning at an enemy.",SK_ARC),
   UPN("Chain Arc","Arc Discharge hits 40% harder, reaches 1 further, 1 turn less cooldown.",SK_ARC,1,-1,0,1,40),
-  STN("Code Monkey",ST_HACK,10,3), STN("Insulated",ST_RSHOCK,25,2),
-  SKN("Blackout","New ability: an EMP burst that fries nearby machines.",SK_BLACKOUT),
+  STN("Ward-Reader",ST_HACK,10,3), STN("Insulated",ST_RSHOCK,25,2),
+  SKN("Blackout","New ability: a ward-breaking pulse that stalls nearby constructs.",SK_BLACKOUT),
   UPN("Total Blackout","Blackout reaches 2 tiles further, stuns harder, 1 turn less cooldown.",SK_BLACKOUT,1,-1,0,2,50),
   STN("Steady Rig",ST_ACC,4,3), PKN("Shock Rounds",P_SHOCK), STN("Overclocked Rig",ST_AP,1,1), PKN("Keymaster",P_KEYMASTER) },
- { // Corpsman
+ { // Apothecary (Corpsman)
   UPN("Quick Patch","Field Patch recharges 1 turn faster.",SK_PATCH,1,-1,0,0,0),
   UPN("Deep Suture","Field Patch heals 25% more per rank.",SK_PATCH,2,0,0,0,25),
   SKN("Toxin Dart","New ability: a poisoned dart fired from range.",SK_DART),
@@ -134,14 +134,14 @@ TNode CTREE[5][CT_N]={
   SKN("Triage Field","New ability: heal yourself and every ally around you.",SK_TRIAGE),
   UPN("Field Hospital","Triage Field heals 50% more, reaches 2 further, 1 turn less cooldown.",SK_TRIAGE,1,-1,0,2,50),
   STN("Pharmacology",ST_HEAL,15,3), PKN("Regeneration",P_REGEN), STN("Steady Hands",ST_ACC,4,2), PKN("Vampiric Serum",P_VAMPIRIC) },
- { // Void-Touched
-  UPN("Sharpened Mind","Mind Spike deals 25% more damage per rank.",SK_SPIKE,2,0,0,0,25),
-  UPN("Far Reach","Mind Spike reaches 2 tiles further.",SK_SPIKE,1,0,0,2,0),
-  SKN("Psychic Scream","New ability: a psychic shriek that hurts everything around you.",SK_SCREAM),
-  UPN("Banshee","Psychic Scream hits 40% harder, reaches 1 further, 1 turn less cooldown.",SK_SCREAM,1,-1,0,1,40),
-  STN("Inner Voice",ST_PSI,8,3), PKN("Void Sight",P_MURMUR_SIGHT),
-  SKN("Gravity Well","New ability: collapse space to drag enemies together.",SK_GRAVITY),
-  UPN("Event Horizon","Gravity Well reaches 2 further, pulls a wider area, 1 turn less cooldown.",SK_GRAVITY,1,-1,0,2,50),
+ { // Alchemist (Void-Touched)
+  UPN("Honed Lance","Elemental Lance deals 25% more damage per rank.",SK_SPIKE,2,0,0,0,25),
+  UPN("Far Lance","Elemental Lance reaches 2 tiles further.",SK_SPIKE,1,0,0,2,0),
+  SKN("Five-Fold Burst","New ability: loose all five elements at once and hurt everything around you.",SK_SCREAM),
+  UPN("Perfect Mixture","Five-Fold Burst hits 40% harder, reaches 1 further, 1 turn less cooldown.",SK_SCREAM,1,-1,0,1,40),
+  STN("Inner Furnace",ST_PSI,8,3), PKN("Bloom-Sight",P_MURMUR_SIGHT),
+  SKN("Earthpull","New ability: make the ground drag enemies together.",SK_GRAVITY),
+  UPN("Landslide","Earthpull reaches 2 further, pulls a wider area, 1 turn less cooldown.",SK_GRAVITY,1,-1,0,2,50),
   STN("Flicker",ST_DODGE,4,3), PKN("Stunning Mind",P_STUN), STN("Clarity",ST_SIGHT,1,2), PKN("Kill Rush",P_KILL_AP) },
 };
 TNode STREE[5][2][ST_N]={
@@ -161,10 +161,10 @@ TNode STREE[5][2][ST_N]={
      SKN("Combat Stims","New ability: a cocktail of accuracy and fury.",SK_STIMS), STN("Bedside Manner",ST_HEAL,15,2), PKN("Toxic Blood",P_TOXBLOOD), STN("Iron Will",ST_HP,15,1) },
    { UPN("Vent Control","Toxin Cloud recharges 1 turn faster.",SK_TOXCLOUD,1,-1,0,0,0), UPN("Dense Fumes","Toxin Cloud is 50% thicker and reaches 1 further.",SK_TOXCLOUD,1,0,0,1,50),
      SKN("Acid Flask","New ability: a corrosive splash that melts armor.",SK_ACID), STN("Fire Ward",ST_RFIRE,25,2), PKN("Incendiary",P_INCENDIARY), PKN("Fireproof",P_FIRE_IMMUNE) } },
- { { UPN("Quick Fold","Riftstep recharges 1 turn faster.",SK_BLINK,1,-1,0,0,0), UPN("Deep Fold","Riftstep reaches 2 tiles further.",SK_BLINK,1,0,0,2,0),
-     SKN("Rift Swap","New ability: trade places with any creature you can see.",SK_SWAP), STN("Elusive",ST_DODGE,6,2), PKN("Fleet",P_FLEET), STN("Rift Engine",ST_AP,1,1) },
-   { UPN("Dominion","Dominate recharges 1 turn faster per rank.",SK_DOMINATE,2,-1,0,0,0), UPN("Puppet Master","Dominate lasts 1 turn longer and reaches 2 further.",SK_DOMINATE,1,0,0,2,34),
-     SKN("Mass Hysteria","New ability: every visible enemy panics.",SK_HYSTERIA), STN("Psi Surge",ST_PSI,10,2), STN("Cruel Insight",ST_CRIT,5,2), PKN("Mind Shatter",P_EXECUTE) } },
+ { { UPN("Quick Current","Flowstep recharges 1 turn faster.",SK_BLINK,1,-1,0,0,0), UPN("Deep Current","Flowstep reaches 2 tiles further.",SK_BLINK,1,0,0,2,0),
+     SKN("Tide Swap","New ability: trade places with any creature you can see.",SK_SWAP), STN("Elusive",ST_DODGE,6,2), PKN("Fleet",P_FLEET), STN("Spring Tide",ST_AP,1,1) },
+   { UPN("Sealwright","Binding Seal recharges 1 turn faster per rank.",SK_DOMINATE,2,-1,0,0,0), UPN("Puppet Master","Binding Seal lasts 1 turn longer and reaches 2 further.",SK_DOMINATE,1,0,0,2,34),
+     SKN("Seal of Dread","New ability: a seal of terror that makes every visible enemy panic.",SK_HYSTERIA), STN("Essence Surge",ST_PSI,10,2), STN("Cruel Insight",ST_CRIT,5,2), PKN("Mind Shatter",P_EXECUTE) } },
 };
 #undef SKN
 #undef UPN
@@ -172,17 +172,21 @@ TNode STREE[5][2][ST_N]={
 #undef PKN
 
 const char* LORE_MAIN=
-"In 3141 the Concord of Bright Worlds held a thousand systems together through the Lattice: a web of jump-gates "
-"tuned by the minds of the Vel'Sari choristers. Then the choristers began to hear something singing back.\n\n"
-"They called it the Murmur. Within a year the Lattice went dark, the Concord devoured itself in panic, and the Murmur "
-"came through the quiet places between the gates, wearing whoever it caught.\n\n"
-"It is 3317. The Shattered Reach is a graveyard of derelicts, rogue Concord security grids and Reaver clans picking "
-"at the bones. You captain the Grey Mare, a salvage cutter with a cracked reactor and debts to everyone.\n\n"
-"Somewhere past the third gate, the Murmur has a heart. Get rich first. Then go and stop it singing.";
+"Once there was the Aurelian Imperium: senates, legions, marble roads from Capitolis to the moon. Then the Space Elves came, "
+"bodiless things of pure magic, and taught us to tame it. In thanks we built them flesh. Once they had bodies, they made war.\n\n"
+"We call it the Unmaking. We lost. That was sixty years ago. Now humanity lives in the Spires, fenced towers where your tier "
+"depends on how useful you are to the Elves. The Keonagma rule from the Crown at the top, and their Akma keep the rest of us in line. "
+"Outside lies the Pale, a magic-burned waste full of Elf experiment sites. Magic works like radiation now: soak up enough and you Bloom.\n\n"
+"The Elves dropped a magic bomb on Lucina, our old fortress moon, and it became the Overgrowth, a jungle where time runs wrong. "
+"Above burned Cinder, the Senate-in-Exile still argues aboard the Ark Aquila. Out on cold Hadal, the squid-dwarf Gwantso keep "
+"an uneasy peace and sell anti-magic gear to anyone who pays.\n\n"
+"You captain the Grey Mare, an unregistered cutter with debts in every port. The Talons pay best. Take the jobs, keep breathing, "
+"and maybe one day climb high enough to reach the Crown.";
 const char* LORE_ENDING=
-"The Choir Mother comes apart like wet paper and, for the first time in two hundred years, the Reach goes silent.\n\n"
-"Not peaceful. Just silent. The Reavers will still raid, the Concord grids will still hunt, and somebody will still owe "
-"somebody money. But the dead stay dead now.\n\nThe Grey Mare drifts home on fumes. You are, against all odds, alive.";
+"The Keonagma comes apart like light through a broken lens, and the air in the Crown stops bending.\n\n"
+"You killed something that was not supposed to be killable, and every Spire saw it. The Court will answer, the Triads will "
+"still collect, and somebody will still owe somebody money. But tonight, in every Undertier, people are looking up.\n\n"
+"The Grey Mare limps home on fumes. You are, against all odds, alive.";
 
 static void S(int* a,int st,int v){ a[st]=v; }
 
@@ -190,74 +194,74 @@ static void S(int* a,int st,int v){ a[st]=v; }
 static void BuildRacesClasses(){
   RACES.clear(); CLASSES.clear();
   RaceDef r;
-  r=RaceDef(); r.name="Driftborn"; r.tag="Human spacer stock";
-  r.lore="Born between ports on ore-haulers and colony arks, Driftborn are the stubborn majority of the Reach. They survived the Silence by never staying anywhere long enough for the Murmur to learn their names.";
+  r=RaceDef(); r.name="Spireborn"; r.tag="Human, raised in the Undertiers";
+  r.lore="Born under neon and paper lanterns in the bottom tiers of the Spires, Spireborn are the stubborn majority of humanity. They lost the war before they were born, and they have been haggling with the consequences ever since.";
   r.trait="Adaptable: +15% XP. +5 Accuracy."; S(r.flat,ST_ACC,5); r.sprite=SP_HUMAN; RACES.push_back(r);
 
-  r=RaceDef(); r.name="Kharn"; r.tag="Void-dwarf of the asteroid holds";
-  r.lore="Squat, dense-boned miners who carved fortress-holds into the asteroid belts long before the Concord. Kharn mag-boots are bolted to their bones at age seven. When the Lattice fell they sealed their holds and drank recycled air for a century.";
-  r.trait="Anchored: immune to knockback and decompression. +25% HP, +1 Armor, -1 Sight.";
+  r=RaceDef(); r.name="Gwantso"; r.tag="Squid-dwarf of Hadal";
+  r.lore="Stout, clan-proud and stubborn, the Gwantso evolved from the squids of Hadal's frozen seas. Their beards are tentacles and their eyes are pools of ink. Magic barely works on their cold world, and they have made a craft of keeping it out. The war never touched them; they intend to keep it that way.";
+  r.trait="Anchored: immune to knockback and decompression. Bloom gain halved. +25% HP, +1 Armor, -1 Sight.";
   S(r.pct,ST_HP,25); S(r.flat,ST_ARMOR,1); S(r.flat,ST_RTOX,20); S(r.flat,ST_SIGHT,-1); S(r.flat,ST_DODGE,-5); r.perks={P_ANCHOR}; r.sprite=SP_KHARN; RACES.push_back(r);
 
-  r=RaceDef(); r.name="Skrit"; r.tag="Rat-thrall, escaped slave caste";
-  r.lore="The Concord bred the Skrit from lab rats to clean reactor vents and carry what humans would not. They still wear the servitude collars, now filed down into jewellery. Small, fast, and very hard to kill in the dark.";
+  r=RaceDef(); r.name="Paleborn"; r.tag="Escaped experiment from the Pale pens";
+  r.lore="The Elves bred them in the Pale labs from rats and human stock, to see what magic would make of both. Crystal Bloom growths still bud along their spines, and they wear their pen collars filed down into jewellery. Small, fast, and very hard to kill in the dark.";
   r.trait="Vent-runner: crawl through vents. +1 AP, +15 Dodge, +15 Stealth, -20% HP.";
   S(r.pct,ST_HP,-20); S(r.flat,ST_DODGE,15); S(r.flat,ST_STEALTH,15); S(r.flat,ST_AP,1); S(r.flat,ST_RTOX,30); r.vent=true; r.perks={P_VENTCRAWL}; r.sprite=SP_SKRIT; RACES.push_back(r);
 
-  r=RaceDef(); r.name="Vel'Sari"; r.tag="Glass-skinned choristers";
-  r.lore="Their translucent skin shows the lattice of nerves beneath. The Vel'Sari once sang the jump-gates open, and it was their song the Murmur answered. Most of the Reach blames them. Most of them agree.";
-  r.trait="Choir-blooded: +15 Psi, +2 Sight, +5 Hacking, -10% HP.";
+  r=RaceDef(); r.name="Akma"; r.tag="Half-Elf defector";
+  r.lore="Banyola Akma: half-Elf, half-human, bred to be the Court's soldiers and clerks. Tall, pale and graceful, with luminous eyes and a real feel for magic. A few walk away from the Crown. Humans don't trust them, the Court hunts them, and they mostly agree with both.";
+  r.trait="Elf-blooded: +15 Essence, +2 Sight, +5 Hacking, -10% HP.";
   S(r.flat,ST_PSI,15); S(r.flat,ST_SIGHT,2); S(r.flat,ST_HACK,5); S(r.pct,ST_HP,-10); r.sprite=SP_VEL; RACES.push_back(r);
 
-  r=RaceDef(); r.name="Chassis"; r.tag="Mechborn, minds in iron";
-  r.lore="Concord veterans uploaded into salvage frames when their bodies gave out. The upload was supposed to be temporary. Nobody remembers how to reverse it, and the Chassis have stopped asking.";
-  r.trait="Machine: immune to gas, poison and bleeding. Healing items 50% weaker. +2 Armor, -30% Shock Resist.";
+  r=RaceDef(); r.name="Castrani"; r.tag="Moonborn of the lost Lucina garrison";
+  r.lore="Descendants of the legion cut off on Castra Lucina when the Overgrowth swallowed it. They are sealed for life in ancestral Imperial armor, passed down and patched with moss and vine, that nobody alive knows how to open or repair. They no longer ask what is inside.";
+  r.trait="Sealed: immune to gas, poison and bleeding. Healing items 50% weaker. +2 Armor, -30% Shock Resist.";
   S(r.flat,ST_ARMOR,2); S(r.flat,ST_RSHOCK,-30); S(r.flat,ST_RTOX,100); S(r.flat,ST_HEAL,-50); r.mech=true; r.perks={P_GAS_IMMUNE}; r.sprite=SP_CHASSIS; RACES.push_back(r);
 
-  r=RaceDef(); r.name="Gorvak"; r.tag="Pit-born gladiator stock";
-  r.lore="Horned, hulking, and bred for the fighting pits of the old Concord pleasure-moons. When the moons went dark, the Gorvak walked out of the arenas and nobody was brave enough to stop them.";
-  r.trait="Pit-fighter: melee hits shove enemies. +15% HP, +30% Melee, -10 Accuracy, -10 Stealth.";
+  r=RaceDef(); r.name="Legionary"; r.tag="Soldier of the Senate-in-Exile";
+  r.lore="Raised on the decks of the Ark Aquila under purple-and-gold eagles, drilled in the old Imperial way: shield, short blade, and shove. Legionaries are big, loud and loyal to a Senate that cannot agree on breakfast.";
+  r.trait="Shield-wall: melee hits shove enemies. +15% HP, +30% Melee, -10 Accuracy, -10 Stealth.";
   S(r.pct,ST_HP,15); S(r.flat,ST_MDMG,30); S(r.flat,ST_ACC,-10); S(r.flat,ST_STEALTH,-10); r.perks={P_KNOCKBACK}; r.sprite=SP_GORVAK; RACES.push_back(r);
 
   ClassDef c;
-  c=ClassDef(); c.name="Breacher"; c.tag="Door-kicker, shock trooper"; c.col=Color{196,70,52,255};
-  c.lore="Breachers go through the door first because somebody has to. Heavy armor, short barrels, and a deep faith in momentum.";
+  c=ClassDef(); c.name="Breacher"; c.tag="Talon shock trooper"; c.col=Color{196,70,52,255};
+  c.lore="The Talons' door-kickers. Breachers go through first because somebody has to. Heavy armor, short barrels, and a deep faith in momentum.";
   S(c.flat,ST_HP,15); S(c.flat,ST_ARMOR,1); S(c.flat,ST_MDMG,15); S(c.flat,ST_ACC,-5); c.skill=SK_CHARGE;
   c.sub[0].name="Juggernaut"; c.sub[0].desc="Becomes a wall. Brace halves damage; immune to knockback."; c.sub[0].skill=SK_BRACE; S(c.sub[0].flat,ST_HP,10); S(c.sub[0].flat,ST_ARMOR,1); c.sub[0].perk=P_ANCHOR;
   c.sub[1].name="Wrecker"; c.sub[1].desc="Turns walls into doors. Demolish anything adjacent; hits shove."; c.sub[1].skill=SK_DEMOLISH; S(c.sub[1].flat,ST_MDMG,15); c.sub[1].perk=P_KNOCKBACK;
-  c.kit={{"Reaver Scattergun",1},{"Reaver Pipe Wrench",1},{"Reaver Flak Vest",1},{"Med-Patch",2},{"Frag Grenade Mk I",2},{"Standard Breach Charge",1}};
+  c.kit={{"Triad Scattergun",1},{"Triad Pipe Wrench",1},{"Triad Flak Vest",1},{"Med-Patch",2},{"Frag Grenade Mk I",2},{"Standard Breach Charge",1}};
   CLASSES.push_back(c);
 
   c=ClassDef(); c.name="Deadeye"; c.tag="Marksman and duelist"; c.col=Color{214,170,70,255};
-  c.lore="Ammunition is expensive in the Reach. Deadeyes are the ones who stopped wasting it.";
+  c.lore="Ammunition is expensive in the Spires. Deadeyes are the ones who stopped wasting it.";
   S(c.flat,ST_ACC,15); S(c.flat,ST_CRIT,5); S(c.flat,ST_RDMG,10); S(c.flat,ST_HP,-5); c.skill=SK_AIMED;
   c.sub[0].name="Sniper"; c.sub[0].desc="Patient death. Overwatch, +2 Sight, bonus damage on unaware targets."; c.sub[0].skill=SK_OVERWATCH; S(c.sub[0].flat,ST_SIGHT,2); S(c.sub[0].flat,ST_RDMG,10); c.sub[0].perk=P_HUNTER;
   c.sub[1].name="Pistolero"; c.sub[1].desc="Fast hands. Fan the Hammer hits every visible foe; lucky crits."; c.sub[1].skill=SK_FAN; S(c.sub[1].flat,ST_DODGE,8); c.sub[1].perk=P_LUCKY;
-  c.kit={{"Concord-issue Marksman Rifle",1},{"Concord-issue Service Revolver",1},{"Reaver Padded Jacket",1},{"Med-Patch",2},{"Smoke Grenade Mk I",1}};
+  c.kit={{"Legion-issue Marksman Rifle",1},{"Legion-issue Service Revolver",1},{"Triad Padded Jacket",1},{"Med-Patch",2},{"Smoke Grenade Mk I",1}};
   CLASSES.push_back(c);
 
-  c=ClassDef(); c.name="Technician"; c.tag="Hacker, saboteur, engineer"; c.col=Color{90,190,220,255};
-  c.lore="Every derelict is a machine, and every machine has a back door. Technicians fight with the ship itself.";
+  c=ClassDef(); c.name="Wardbreaker"; c.tag="Cracks Elf wards and constructs"; c.col=Color{90,190,220,255};
+  c.lore="Every Elf ward is a sealed contract, and every contract has a loophole. Wardbreakers read the Ninefold Script well enough to argue with it.";
   S(c.flat,ST_HACK,25); S(c.flat,ST_ACC,5); c.skill=SK_RHACK;
-  c.sub[0].name="Engineer"; c.sub[0].desc="Builds allies. Deploys auto-turrets; containers yield extra loot."; c.sub[0].skill=SK_TURRET; S(c.sub[0].flat,ST_ARMOR,1); c.sub[0].perk=P_SCAVENGER;
-  c.sub[1].name="Saboteur"; c.sub[1].desc="Breaks things loudly, kills quietly. Overload electronics; silent attacks."; c.sub[1].skill=SK_OVERLOAD; S(c.sub[1].flat,ST_STEALTH,10); c.sub[1].perk=P_SILENT;
-  c.kit={{"Concord-issue Carbine",1},{"Reaver Shock Baton",1},{"Reaver Padded Jacket",1},{"Reaver Comms Rig",1},{"Standard Hacking Spike",1},{"Med-Patch",1},{"EMP Grenade Mk I",1}};
+  c.sub[0].name="Rigger"; c.sub[0].desc="Builds allies. Deploys auto-turrets; containers yield extra loot."; c.sub[0].skill=SK_TURRET; S(c.sub[0].flat,ST_ARMOR,1); c.sub[0].perk=P_SCAVENGER;
+  c.sub[1].name="Saboteur"; c.sub[1].desc="Breaks things loudly, kills quietly. Overload wards and constructs; silent attacks."; c.sub[1].skill=SK_OVERLOAD; S(c.sub[1].flat,ST_STEALTH,10); c.sub[1].perk=P_SILENT;
+  c.kit={{"Legion-issue Carbine",1},{"Triad Shock Baton",1},{"Triad Padded Jacket",1},{"Triad Comms Rig",1},{"Standard Hacking Spike",1},{"Med-Patch",1},{"EMP Grenade Mk I",1}};
   CLASSES.push_back(c);
 
-  c=ClassDef(); c.name="Corpsman"; c.tag="Field medic and chemist"; c.col=Color{120,196,110,255};
-  c.lore="Corpsmen keep people alive in places designed to kill them, and know exactly which chemicals do the opposite.";
+  c=ClassDef(); c.name="Apothecary"; c.tag="Alchemical field medic"; c.col=Color{120,196,110,255};
+  c.lore="Apothecaries keep people alive in places designed to kill them, purge the Bloom from their blood, and know exactly which tinctures do the opposite.";
   S(c.flat,ST_HEAL,30); S(c.flat,ST_RTOX,20); S(c.flat,ST_HP,5); c.skill=SK_PATCH;
   c.sub[0].name="Surgeon"; c.sub[0].desc="Keeps going. Adrenal Surge for +3 AP; healing items +50%."; c.sub[0].skill=SK_ADRENAL; S(c.sub[0].flat,ST_HEAL,20); c.sub[0].perk=P_MEDIC;
   c.sub[1].name="Chemist"; c.sub[1].desc="Weaponised air. Toxin Cloud at range; immune to gas."; c.sub[1].skill=SK_TOXCLOUD; S(c.sub[1].flat,ST_RTOX,30); c.sub[1].perk=P_GAS_IMMUNE;
-  c.kit={{"Concord-issue Needle Pistol",1},{"Reaver Combat Knife",1},{"Reaver Hazard Suit",1},{"Trauma Kit",2},{"Med-Patch",3},{"Gas Grenade Mk I",1}};
+  c.kit={{"Legion-issue Needle Pistol",1},{"Triad Combat Knife",1},{"Triad Hazard Suit",1},{"Trauma Kit",2},{"Med-Patch",3},{"Gas Grenade Mk I",1}};
   CLASSES.push_back(c);
 
-  c=ClassDef(); c.name="Void-Touched"; c.tag="Psion who heard the song"; c.col=Color{160,112,240,255};
-  c.lore="They listened to the Murmur and came back. Mostly. The song left something behind that bends minds and space.";
+  c=ClassDef(); c.name="Alchemist"; c.tag="Splits and recombines the five elements"; c.col=Color{160,112,240,255};
+  c.lore="Humans cannot hold magic whole the way the Elves do. Alchemists split it into Fire, Water, Metal, Wood and Earth, then put it back together into something that hurts. Every casting leaves a little Bloom behind.";
   S(c.flat,ST_PSI,20); S(c.flat,ST_HP,-5); S(c.flat,ST_SIGHT,1); c.skill=SK_SPIKE;
-  c.sub[0].name="Riftwalker"; c.sub[0].desc="Folds space. Riftstep teleport; once per mission walk through a wall."; c.sub[0].skill=SK_BLINK; S(c.sub[0].flat,ST_DODGE,10); c.sub[0].perk=P_PHASE;
-  c.sub[1].name="Mindbreaker"; c.sub[1].desc="Owns minds. Dominate enemies; hits cause panic."; c.sub[1].skill=SK_DOMINATE; S(c.sub[1].flat,ST_PSI,10); c.sub[1].perk=P_FEARSOME;
-  c.kit={{"Concord-issue Psi Focus",1},{"Reaver Ritual Sickle",1},{"Reaver Scavenger Coat",1},{"Med-Patch",2},{"Psi-Salt (Cut)",1}};
+  c.sub[0].name="Flowwalker"; c.sub[0].desc="Water and Wood. Flowstep teleport; once per mission flow through a wall."; c.sub[0].skill=SK_BLINK; S(c.sub[0].flat,ST_DODGE,10); c.sub[0].perk=P_PHASE;
+  c.sub[1].name="Sealbinder"; c.sub[1].desc="Metal and Earth. Binding Seal takes enemy minds; hits cause panic."; c.sub[1].skill=SK_DOMINATE; S(c.sub[1].flat,ST_PSI,10); c.sub[1].perk=P_FEARSOME;
+  c.kit={{"Legion-issue Alchemic Focus",1},{"Triad Ritual Sickle",1},{"Triad Scavenger Coat",1},{"Med-Patch",2},{"Essence Salt (Cut)",1}};
   CLASSES.push_back(c);
 }
 
@@ -266,25 +270,25 @@ static void BuildEnemies(){
   ENEMIES.clear();
   auto E=[](string n,int f,int hp,int ap,int acc,int dod,int arm,bool mel,int a,int b,int rng_,int apc,int sh,int aoe,int dt,int spr,int xp,int fl,int sight,string d){
     EnemyDef e{n,f,hp,ap,acc,dod,arm,mel,a,b,rng_,apc,sh,aoe,dt,spr,xp,fl,sight,d}; ENEMIES.push_back(e); };
-  E("Husk",F_MURMUR,22,4,70,0,0,true,4,7,1,2,1,0,DT_KIN,SP_HUSK,12,0,7,"A crewman the Murmur wore out. It still hums the song.");
-  E("Spitter",F_MURMUR,16,4,62,10,0,false,3,6,6,2,1,0,DT_TOX,SP_SPITTER,14,0,7,"Its throat became a bile gland. It aims for the eyes.");
-  E("Bloater",F_MURMUR,34,3,60,0,1,true,4,6,1,2,1,0,DT_KIN,SP_BLOATER,18,EF_EXPLODE,6,"A walking gas sac. Burst it far from yourself.");
-  E("Stalker",F_MURMUR,20,7,76,25,0,true,5,9,1,2,1,0,DT_KIN,SP_STALKER,20,0,8,"Long limbs, no face, very fast.");
-  E("Choir Wretch",F_MURMUR,24,4,70,5,0,false,5,8,7,2,1,0,DT_PSI,SP_WRETCH,20,0,8,"A Vel'Sari the song took whole. Its voice hurts.");
-  E("The Brood Mother",F_MURMUR,170,5,76,0,3,true,10,16,1,2,1,0,DT_KIN,SP_BROOD,160,EF_BOSS|EF_SPAWNER,9,"The Murmur's womb. Husks crawl from its belly.");
-  E("Reaver Thug",F_REAVER,26,5,65,5,1,true,5,8,1,2,1,0,DT_KIN,SP_THUG,12,0,8,"Clan muscle with a pipe and bad intentions.");
-  E("Reaver Gunner",F_REAVER,22,5,65,5,1,false,4,7,8,2,2,0,DT_KIN,SP_GUNNER,15,0,9,"Fires in bursts. Usually from behind cover.");
-  E("Reaver Scatter",F_REAVER,24,5,60,5,1,false,3,5,4,2,4,0,DT_KIN,SP_SCATTER,15,0,8,"Sawn-off scattergun. Close the distance at your peril.");
-  E("Reaver Pyro",F_REAVER,28,4,65,0,2,false,4,7,3,3,1,1,DT_FIRE,SP_PYRO,18,EF_IGNITE,7,"Burns everything. Keep it away from the gas.");
-  E("Reaver Warlord",F_REAVER,150,6,76,10,3,false,5,9,8,2,3,0,DT_KIN,SP_CHIEF,150,EF_BOSS,9,"Clan chief in stolen Concord plate.");
-  E("Sentry Drone",F_MACHINE,16,5,70,20,0,false,3,6,6,2,1,0,DT_SHOCK,SP_DRONE,14,EF_FLY|EF_MACHINE|EF_NODOOR|EF_HACKABLE,8,"Hover-drone still enforcing a curfew from 3141.");
-  E("Security Turret",F_MACHINE,30,4,70,0,3,false,4,7,9,2,2,0,DT_KIN,SP_TURRET,16,EF_STATIC|EF_MACHINE|EF_HACKABLE,9,"Ceiling-mounted. Hack it and it is yours.");
-  E("Warden Mech",F_MACHINE,80,4,70,0,5,false,8,13,7,3,1,1,DT_BLAST,SP_MECH,40,EF_MACHINE,8,"A riot-control walker with a grenade cannon.");
-  E("Hunter-Killer",F_MACHINE,34,6,80,15,2,true,6,10,1,2,1,0,DT_KIN,SP_HUNTER,24,EF_MACHINE,9,"Blade-limbed Concord assassin frame.");
-  E("Warden Prime",F_MACHINE,180,5,76,0,6,false,9,14,8,3,2,1,DT_BLAST,SP_PRIME,160,EF_MACHINE|EF_BOSS,9,"The grid's last commander. It remembers the Concord fondly.");
-  E("Decoy Beacon",F_MACHINE,12,0,0,0,0,false,0,0,0,9,0,0,DT_KIN,SP_DECOY,0,EF_STATIC|EF_MACHINE,0,"Screams on every frequency.");
+  E("Bloomed",F_MURMUR,22,4,70,0,0,true,4,7,1,2,1,0,DT_KIN,SP_HUSK,12,0,7,"Someone who soaked up too much magic. Crystal growths split its skin.");
+  E("Sapspitter",F_MURMUR,16,4,62,10,0,false,3,6,6,2,1,0,DT_TOX,SP_SPITTER,14,0,7,"Wood-bloom took its throat. It spits toxic sap and aims for the eyes.");
+  E("Gasbloom",F_MURMUR,34,3,60,0,1,true,4,6,1,2,1,0,DT_KIN,SP_BLOATER,18,EF_EXPLODE,6,"A swollen spore-sac on legs. Burst it far from yourself.");
+  E("Glasshound",F_MURMUR,20,7,76,25,0,true,5,9,1,2,1,0,DT_KIN,SP_STALKER,20,0,8,"Elf-bred hunting beast. Long limbs, no eyes, very fast.");
+  E("Unmade Adept",F_MURMUR,24,4,70,5,0,false,5,8,7,2,1,0,DT_PSI,SP_WRETCH,20,0,8,"An alchemist the Bloom consumed. It still casts, and the bolts are raw Essence.");
+  E("Mother of Thorns",F_MURMUR,170,5,76,0,3,true,10,16,1,2,1,0,DT_KIN,SP_BROOD,160,EF_BOSS|EF_SPAWNER,9,"The heart-tree of the Overgrowth, walking. Bloomed crawl out of its roots.");
+  E("Triad Enforcer",F_REAVER,26,5,65,5,1,true,5,8,1,2,1,0,DT_KIN,SP_THUG,12,0,8,"Triad muscle with a pipe and bad intentions.");
+  E("Triad Gunner",F_REAVER,22,5,65,5,1,false,4,7,8,2,2,0,DT_KIN,SP_GUNNER,15,0,9,"Fires in bursts. Usually from behind cover.");
+  E("Triad Shotgunner",F_REAVER,24,5,60,5,1,false,3,5,4,2,4,0,DT_KIN,SP_SCATTER,15,0,8,"Sawn-off scattergun. Close the distance at your peril.");
+  E("Lantern Burner",F_REAVER,28,4,65,0,2,false,4,7,3,3,1,1,DT_FIRE,SP_PYRO,18,EF_IGNITE,7,"Burns things with lantern oil. Keep it away from the gas.");
+  E("Triad Dragonhead",F_REAVER,150,6,76,10,3,false,5,9,8,2,3,0,DT_KIN,SP_CHIEF,150,EF_BOSS,9,"Triad boss in stolen Akma armor.");
+  E("Ward Wisp",F_MACHINE,16,5,70,20,0,false,3,6,6,2,1,0,DT_SHOCK,SP_DRONE,14,EF_FLY|EF_MACHINE|EF_NODOOR|EF_HACKABLE,8,"A floating knot of Elf script enforcing curfew. Crack the ward and it is yours.");
+  E("Sentinel Totem",F_MACHINE,30,4,70,0,3,false,4,7,9,2,2,0,DT_KIN,SP_TURRET,16,EF_STATIC|EF_MACHINE|EF_HACKABLE,9,"A jade pillar that fires bolts. Crack its ward and it is yours.");
+  E("Jade Golem",F_MACHINE,80,4,70,0,5,false,8,13,7,3,1,1,DT_BLAST,SP_MECH,40,EF_MACHINE,8,"A riot construct of jade and gold with a grenade cannon.");
+  E("Akma Blade",F_MACHINE,34,6,80,15,2,true,6,10,1,2,1,0,DT_KIN,SP_HUNTER,24,0,9,"Half-Elf duelist of the Court. Graceful, fast, and killable.");
+  E("Keonagma",F_MACHINE,260,5,76,30,6,false,9,14,8,3,2,1,DT_PSI,SP_PRIME,160,EF_BOSS,9,"A true Elf of the Thousand-Year Court. Reality bends around it like heat over a road.");
+  E("Decoy Lantern",F_MACHINE,12,0,0,0,0,false,0,0,0,9,0,0,DT_KIN,SP_DECOY,0,EF_STATIC|EF_MACHINE,0,"Blazes and shrieks. Everything looks at it.");
   E("Auto-Turret",F_MACHINE,26,4,75,0,2,false,4,7,8,2,2,0,DT_KIN,SP_AUTOTURRET,0,EF_STATIC|EF_MACHINE,9,"Friendly. Probably.");
-  E("Survivor",F_REAVER,20,4,60,10,0,false,3,6,6,2,1,0,DT_KIN,SP_HUMAN,0,0,8,"Someone who hid when the others started humming.");
+  E("Survivor",F_REAVER,20,4,60,10,0,false,3,6,6,2,1,0,DT_KIN,SP_HUMAN,0,0,8,"Someone hiding from whatever came through.");
 }
 
 // ================================================================ items
@@ -296,45 +300,45 @@ static ItemDef& NI(const string& name,int kind,int tier,int icon,int value){
 struct WB{ const char* n; bool melee; int dmin,dmax,range,ap,mag,acc,shots,aoe,dt,noise,icon,val; const char* fl; };
 static const WB WBASE[]={
  {"Shiv",true,3,6,1,1,0,10,1,0,DT_KIN,1,SP_I_BLADE,15,"Sharpened hull plating wrapped in tape."},
- {"Combat Knife",true,4,7,1,2,0,10,1,0,DT_KIN,1,SP_I_BLADE,25,"Concord boarding knife."},
+ {"Combat Knife",true,4,7,1,2,0,10,1,0,DT_KIN,1,SP_I_BLADE,25,"Legion boarding knife."},
  {"Shock Baton",true,4,7,1,2,0,5,1,0,DT_SHOCK,2,SP_I_BLADE,35,"Riot baton. Still holds a charge."},
  {"Pipe Wrench",true,5,9,1,2,0,0,1,0,DT_KIN,3,SP_I_BLADE,20,"Every mechanic's second-favourite tool."},
  {"Chain Cleaver",true,8,13,1,3,0,-5,1,0,DT_KIN,4,SP_I_BLADE,60,"Mining chain-blade, refitted for meat."},
  {"Breaching Hammer",true,10,16,1,3,0,-10,1,0,DT_KIN,5,SP_I_BLADE,70,"Built for bulkheads. Works on skulls."},
  {"Mono-Katana",true,9,14,1,2,0,5,1,0,DT_KIN,1,SP_I_BLADE,110,"Monomolecular edge. Hum of a dead age."},
- {"Ritual Sickle",true,5,9,1,2,0,5,1,0,DT_PSI,1,SP_I_BLADE,45,"Choir-cult blade. It cuts thought, too."},
+ {"Ritual Sickle",true,5,9,1,2,0,5,1,0,DT_PSI,1,SP_I_BLADE,45,"Hedge-alchemist's blade. It cuts thought, too."},
  {"Rivet Pistol",false,3,6,6,2,8,5,1,0,DT_KIN,6,SP_I_PISTOL,20,"Converted rivet gun. Loud, cheap, reliable."},
- {"Service Revolver",false,6,10,7,2,6,5,1,0,DT_KIN,8,SP_I_PISTOL,45,"Concord officer's sidearm."},
+ {"Service Revolver",false,6,10,7,2,6,5,1,0,DT_KIN,8,SP_I_PISTOL,45,"Imperial officer's sidearm."},
  {"Needle Pistol",false,3,5,6,1,12,5,1,0,DT_TOX,2,SP_I_PISTOL,40,"Fires toxin flechettes. Quiet."},
  {"Machine Pistol",false,2,4,5,2,18,0,3,0,DT_KIN,7,SP_I_PISTOL,50,"Three-round burst, mostly in the right direction."},
  {"Vent Sweeper",false,2,5,6,2,24,0,3,0,DT_KIN,7,SP_I_RIFLE,60,"SMG made for crawlspaces."},
- {"Carbine",false,5,8,8,2,20,5,1,0,DT_KIN,8,SP_I_RIFLE,70,"Short Concord rifle. Workhorse of the Reach."},
+ {"Carbine",false,5,8,8,2,20,5,1,0,DT_KIN,8,SP_I_RIFLE,70,"Short Legion rifle. Workhorse of the Spires."},
  {"Assault Rifle",false,5,9,9,3,30,0,2,0,DT_KIN,9,SP_I_RIFLE,95,"Two-round burst, long reach."},
  {"Marksman Rifle",false,10,15,12,3,8,15,1,0,DT_KIN,9,SP_I_RIFLE,110,"Long-barrel precision rifle."},
  {"Rail Rifle",false,14,22,14,4,4,20,1,0,DT_KIN,10,SP_I_ENERGY,180,"Magnetic slug thrower. Punches through bulkheads."},
  {"Heavy Repeater",false,4,8,8,4,60,-10,4,0,DT_KIN,12,SP_I_HEAVY,150,"Belt-fed. Every shot a prayer."},
- {"Scattergun",false,3,6,4,2,6,0,4,0,DT_KIN,9,SP_I_SHOTGUN,45,"Pump scattergun. The Reaver handshake."},
+ {"Scattergun",false,3,6,4,2,6,0,4,0,DT_KIN,9,SP_I_SHOTGUN,45,"Pump scattergun. The Triad handshake."},
  {"Boarding Shotgun",false,4,7,3,3,4,0,5,0,DT_KIN,10,SP_I_SHOTGUN,75,"Corridor-clearing slab of steel."},
- {"Flamer",false,4,8,3,3,10,10,1,1,DT_FIRE,6,SP_I_HEAVY,90,"Promethium projector. Lights up the room."},
+ {"Flamer",false,4,8,3,3,10,10,1,1,DT_FIRE,6,SP_I_HEAVY,90,"Lantern-oil projector. Lights up the room."},
  {"Arc Projector",false,6,10,5,3,8,5,1,0,DT_SHOCK,6,SP_I_ENERGY,100,"Lightning in a box. Loves water."},
  {"Plasma Caster",false,9,14,8,3,6,5,1,0,DT_FIRE,8,SP_I_ENERGY,140,"Spits stars. Melts plate."},
- {"Bile Launcher",false,5,8,6,3,5,0,1,1,DT_TOX,5,SP_I_HEAVY,85,"Lobs Murmur bile in glass shells."},
+ {"Bile Launcher",false,5,8,6,3,5,0,1,1,DT_TOX,5,SP_I_HEAVY,85,"Lobs Bloom sap in glass shells."},
  {"Grenade Launcher",false,8,14,9,4,3,0,1,2,DT_BLAST,12,SP_I_HEAVY,160,"Drum-fed. Indoors this is a bad idea."},
  {"Nail Driver",false,4,7,5,2,16,0,2,0,DT_KIN,5,SP_I_PISTOL,55,"Construction nailer with the safety ground off."},
- {"Psi Focus",false,6,10,7,2,0,10,1,0,DT_PSI,0,SP_I_PSI,90,"A shard of choir-glass that sharpens hate into force."},
+ {"Alchemic Focus",false,6,10,7,2,0,10,1,0,DT_PSI,0,SP_I_PSI,90,"A jade-and-brass focus that splits magic into elements and fires them back together."},
 };
 struct WP{ const char* n; int tier, dmgPct, acc, magPct, crit, valPct, perkMode; const char* fl; };
 static const WP WPRE[]={
  {"Scrap",0,-15,-5,0,0,50,0,"Held together by hope."},
  {"Rusted",0,-5,-10,-20,0,60,0,"Pitted and sticky, but it fires."},
- {"Reaver",1,10,-5,0,0,100,0,"Clan-modded: louder, angrier."},
- {"Concord-issue",1,0,10,0,0,110,0,"Pre-Silence military stock."},
- {"Kharn-forged",2,20,0,0,3,170,0,"Kharn smiths overbuild everything."},
+ {"Triad",1,10,-5,0,0,100,0,"Triad-modded: louder, angrier."},
+ {"Legion-issue",1,0,10,0,0,110,0,"Old Imperial military stock."},
+ {"Gwantso-forged",2,20,0,0,3,170,0,"Gwantso smiths overbuild everything."},
  {"Halvard",2,10,5,50,5,180,0,"Halvard Arms: extended feed, match grade."},
- {"Murmur-touched",3,15,0,0,5,240,2,"It is warm. It should not be warm."},
+ {"Bloom-touched",3,15,0,0,5,240,2,"It is warm. It should not be warm."},
  {"Overclocked",3,30,-5,-25,5,250,0,"Running far past every safety limit."},
  {"Prototype",3,15,5,0,5,280,1,"Black-lab work. Unlisted features."},
- {"Relic",4,40,10,25,10,400,3,"A masterwork from the Concord's golden age."},
+ {"Imperial Relic",4,40,10,25,10,400,3,"A masterwork from the Imperium's golden age."},
 };
 static const int RPERKS[]={P_INCENDIARY,P_SHOCK,P_PIERCE,P_RICOCHET,P_DOUBLE_TAP,P_SILENT,P_AMMO_SAVER,P_KILL_AP,P_CORROSIVE,P_STUN,P_EXECUTE,P_HUNTER,P_EXPLODE_KILL,P_LUCKY};
 static const int MPERKS[]={P_VAMPIRIC,P_CLEAVE,P_KNOCKBACK,P_STUN,P_EXECUTE,P_BERSERK,P_FEARSOME,P_KILL_AP,P_CORROSIVE,P_HUNTER};
@@ -342,33 +346,33 @@ static const int UPERKS[]={P_VAMPIRIC,P_CORROSIVE,P_FEARSOME,P_BERSERK};
 
 struct AB{ const char* n; int armor,dodge,hp,stealth,xs,xv,icon,val; const char* fl; };
 static const AB ABASE[]={
- {"Padded Jacket",1,3,0,3,-1,0,SP_I_ARMOR,20,"Quilted spacer jacket."},
+ {"Padded Jacket",1,3,0,3,-1,0,SP_I_ARMOR,20,"Quilted Undertier jacket."},
  {"Flak Vest",2,0,5,0,-1,0,SP_I_ARMOR,35,"Ceramic plates in a canvas vest."},
  {"Scavenger Coat",1,2,0,5,ST_SIGHT,1,SP_I_ARMOR,40,"Long coat with a hundred pockets."},
  {"Hazard Suit",1,0,0,0,ST_RTOX,30,SP_I_ARMOR,50,"Sealed hazmat suit. Smells of rubber."},
  {"Void Suit",2,-3,0,0,ST_RFIRE,20,SP_I_ARMOR,60,"EVA suit with micro-meteor weave."},
  {"Ballistic Weave",2,4,0,2,-1,0,SP_I_ARMOR,70,"Flexible bodysuit of layered polymer."},
  {"Plated Rig",3,-4,10,-3,-1,0,SP_I_ARMOR,80,"Steel plates strapped over everything."},
- {"Riot Plate",4,-6,10,-5,-1,0,SP_I_ARMOR,110,"Concord riot armor. Heavy as guilt."},
- {"Chitin Mail",3,0,5,0,ST_RTOX,15,SP_I_ARMOR,100,"Grown from Murmur carapace. Do not ask."},
+ {"Riot Plate",4,-6,10,-5,-1,0,SP_I_ARMOR,110,"Court riot armor, stripped from an Akma warden. Heavy as guilt."},
+ {"Chitin Mail",3,0,5,0,ST_RTOX,15,SP_I_ARMOR,100,"Grown from Bloom-crystal husks. Do not ask."},
  {"Exo-Frame",3,-2,15,-5,ST_MDMG,15,SP_I_ARMOR,160,"Powered loader frame with armor bolted on."},
 };
 struct HB{ const char* n; int st,v,st2,v2,val; const char* fl; };
 static const HB HBASE[]={
  {"Rebreather Mask",ST_RTOX,20,ST_ARMOR,0,25,"Filters most of the worst air."},
  {"Visor Cap",ST_ACC,5,ST_ARMOR,0,30,"Targeting visor on a cap."},
- {"Combat Helm",ST_ARMOR,1,ST_HP,5,35,"Plain Concord helmet."},
+ {"Combat Helm",ST_ARMOR,1,ST_HP,5,35,"Plain Legion helmet."},
  {"Night-Eye Hood",ST_SIGHT,2,ST_STEALTH,3,50,"Low-light optics, dark cloth."},
- {"Psi-Damper",ST_PSI,6,ST_RSHOCK,10,55,"Choir-glass circlet. Hums faintly."},
+ {"Essence Circlet",ST_PSI,6,ST_RSHOCK,10,55,"Jade circlet etched with element-sigils. Hums faintly."},
  {"Comms Rig",ST_HACK,10,ST_ACC,2,45,"Headset with intrusion suite."},
  {"Skull Plate",ST_ARMOR,1,ST_HP,10,60,"Bolted directly to bone."},
- {"Hunter's Hood",ST_STEALTH,8,ST_CRIT,3,55,"Worn by Reach bounty hunters."},
+ {"Hunter's Hood",ST_STEALTH,8,ST_CRIT,3,55,"Worn by Undertier bounty hunters."},
 };
 struct APf{ const char* n; int tier, armor, stat, v, pctHP, perkMode, valPct; };
 static const APf APRE[]={
- {"Scrap",0,-1,-1,0,0,0,50},{"Patched",0,0,ST_DODGE,-2,0,0,60},{"Reaver",1,0,ST_MDMG,5,0,0,100},
- {"Concord-issue",1,0,ST_DODGE,3,0,0,110},{"Kharn-forged",2,2,-1,0,0,0,170},{"Insulated",2,0,ST_RFIRE,25,0,0,160},
- {"Sealed",2,0,ST_RTOX,30,0,0,160},{"Murmur-grown",3,0,-1,0,10,2,240},{"Prototype",3,1,-1,0,0,1,260},{"Relic",4,3,-1,0,15,0,400},
+ {"Scrap",0,-1,-1,0,0,0,50},{"Patched",0,0,ST_DODGE,-2,0,0,60},{"Triad",1,0,ST_MDMG,5,0,0,100},
+ {"Legion-issue",1,0,ST_DODGE,3,0,0,110},{"Gwantso-forged",2,2,-1,0,0,0,170},{"Insulated",2,0,ST_RFIRE,25,0,0,160},
+ {"Sealed",2,0,ST_RTOX,30,0,0,160},{"Bloom-grown",3,0,-1,0,10,2,240},{"Prototype",3,1,-1,0,0,1,260},{"Imperial Relic",4,3,-1,0,15,0,400},
 };
 static const int APERKS[]={P_THORNS,P_TOXBLOOD,P_SECOND_WIND,P_ANCHOR,P_FIRE_IMMUNE,P_REGEN,P_FLEET,P_GAS_IMMUNE};
 
@@ -378,7 +382,7 @@ static const IB IBASE[]={
  {"Cardiac Pump",ST_HP,5,true,P_REGEN},{"Myomer Bundle",ST_MDMG,6,false,P_BERSERK},{"Targeting Coprocessor",ST_RDMG,6,false,P_LUCKY},
  {"Synaptic Booster",ST_CRIT,3,false,P_OVERCLOCK},{"Night Retina",ST_SIGHT,1,false,P_HUNTER},{"Silent Tendons",ST_STEALTH,4,false,P_VENTCRAWL},
  {"Neural Jack",ST_HACK,6,false,P_KEYMASTER},{"Medi-Gland",ST_HEAL,10,false,P_MEDIC},{"Ash Lungs",ST_RFIRE,10,false,P_FIRE_IMMUNE},
- {"Liver Filter",ST_RTOX,10,false,P_GAS_IMMUNE},{"Grounded Spine",ST_RSHOCK,10,false,P_ANCHOR},{"Psi Node",ST_PSI,4,false,P_COOLDOWN},
+ {"Liver Filter",ST_RTOX,10,false,P_GAS_IMMUNE},{"Grounded Spine",ST_RSHOCK,10,false,P_ANCHOR},{"Essence Node",ST_PSI,4,false,P_COOLDOWN},
 };
 static const char* ROMAN[]={"I","II","III","IV"};
 
@@ -402,14 +406,14 @@ void BuildItems(){
   struct UQ{ const char* n; int base,dmg,acc,perk; const char* fl; };
   static const UQ UQS[]={
    {"Widow's Lament",15,30,15,P_EXECUTE,"The rifle that ended the Halvard succession."},
-   {"Gutterking",3,60,0,P_KNOCKBACK,"A Skrit uprising was won with this wrench."},
+   {"Gutterking",3,60,0,P_KNOCKBACK,"The Pale pens were broken open with this wrench."},
    {"Saint Ossa's Mercy",10,40,10,P_VAMPIRIC,"The plague-saint's needle gun. It drinks for you."},
-   {"Choirbreaker",26,50,10,P_FEARSOME,"Cut from the first gate-choir's own glass."},
+   {"Element Censer",26,50,10,P_FEARSOME,"Burns all five elements at once. The first human alchemist swung it at an Elf, once."},
    {"Last Word",9,40,10,P_LUCKY,"Six chambers, six epitaphs engraved."},
-   {"Ninth Circle",20,40,0,P_EXPLODE_KILL,"The Reaver Pyre-Cult's holy flamer."},
-   {"Kharn Doomhammer",5,50,0,P_CLEAVE,"Every hold-king of Kharn has swung it once."},
+   {"Ninth Circle",20,40,0,P_EXPLODE_KILL,"The Lantern Triads' holy flamer."},
+   {"Gwantso Doomhammer",5,50,0,P_CLEAVE,"Every clan-king of Hadal has swung it once."},
    {"Silk",6,40,10,P_KILL_AP,"So sharp it cuts the moment as well."},
-   {"Rat King's Tooth",0,80,10,P_HUNTER,"Filed from a servitude collar."},
+   {"Rat King's Tooth",0,80,10,P_HUNTER,"Filed from a Pale pen collar."},
    {"Stormcaller",21,40,0,P_STUN,"Its last owner was struck by it nineteen times."},
    {"Lanceheart",16,30,10,P_PIERCE,"Fires through three bulkheads, or men."},
    {"Gravedigger",19,40,0,P_KNOCKBACK,"Clears corridors. Fills graves."},
@@ -421,10 +425,10 @@ void BuildItems(){
    {"Nailgod",25,60,5,P_RICOCHET,"Nails rebound with malicious intent."},
    {"Red Harvest",4,40,0,P_VAMPIRIC,"The chain never quite gets clean."},
    {"Debt Collector",18,40,0,P_KILL_AP,"Every barrel a final notice."},
-   {"Sky-Splitter",24,40,5,P_GRENADIER,"Breached the Ceres dome in 3202."},
-   {"Hymn of Static",2,60,5,P_SHOCK,"Crackles with old Concord hymns."},
-   {"Sister Knife",1,50,15,P_BERSERK,"Twin of a knife lost in the Silence."},
-   {"Old Concord Standard",14,35,10,P_LUCKY,"Carried at the last parade of the Bright Worlds."},
+   {"Sky-Splitter",24,40,5,P_GRENADIER,"Breached the Senate dome the day Capitolis fell."},
+   {"Hymn of Static",2,60,5,P_SHOCK,"Crackles with old Legion marching hymns."},
+   {"Sister Knife",1,50,15,P_BERSERK,"Twin of a knife lost in the Unmaking."},
+   {"Old Aurelian Standard",14,35,10,P_LUCKY,"Carried at the last triumph of the Imperium."},
   };
   for(auto& u:UQS){
     const WB& w=WBASE[u.base]; ItemDef& d=NI(u.n,IK_WEAPON,4,w.icon,w.val*5);
@@ -465,14 +469,14 @@ void BuildItems(){
     if(ib.pct) d.pct[ib.st]=v; else d.flat[ib.st]=v;
     if(l==1) d.flat[ST_HP]+=mk*2;
     if(l==2){ d.pct[ST_HP]-=5; if(mk==4) d.perk=ib.perk; }
-    d.desc = l==0? "Licensed hospital-grade cybernetics." : l==1? "Concord military augmentation, serial filed off." : "Unlicensed black-lab work. Side effects are a feature.";
+    d.desc = l==0? "Licensed hospital-grade cybernetics." : l==1? "Legion military augmentation, serial filed off." : "Unlicensed black-lab work. Side effects are a feature.";
   }
   // ---- trinkets: stat charms
   struct TS_{ int st; const char* w; int v[3]; bool pct; };
   static const TS_ TSS[]={
    {ST_HP,"Vigor",{5,10,15},true},{ST_ACC,"Aim",{3,6,10},false},{ST_DODGE,"Evasion",{3,6,10},false},{ST_ARMOR,"Iron",{1,1,2},false},
    {ST_MDMG,"Butchery",{5,10,15},false},{ST_RDMG,"Ballistics",{5,10,15},false},{ST_CRIT,"Ruin",{3,6,10},false},{ST_SIGHT,"Far Sight",{1,1,2},false},
-   {ST_STEALTH,"Silence",{4,8,12},false},{ST_HACK,"Cipher",{5,10,15},false},{ST_HEAL,"Mending",{10,20,30},false},{ST_PSI,"the Choir",{3,6,10},false},
+   {ST_STEALTH,"Shadows",{4,8,12},false},{ST_HACK,"Cipher",{5,10,15},false},{ST_HEAL,"Mending",{10,20,30},false},{ST_PSI,"the Five Elements",{3,6,10},false},
   };
   struct CR{ const char* n; int st,v,tb; };
   static const CR CRS[]={{"Charm",ST_DODGE,2,0},{"Data-Shard",ST_HACK,3,0},{"Bone Fetish",ST_MDMG,3,0},{"Saint's Medal",ST_HEAL,5,1}};
@@ -482,14 +486,14 @@ void BuildItems(){
     ItemDef& d=NI(string(MAG[m])+cr.n+" of "+t.w,IK_TRINKET,std::min(4,m+cr.tb),SP_I_TRINKET,25+m*35+c*5);
     if(t.pct) d.pct[t.st]=t.v[m]; else d.flat[t.st]=t.v[m];
     d.flat[cr.st]+=cr.v;
-    d.desc="A small comfort carried by spacers. Some swear it works.";
+    d.desc="A small comfort carried by Undertier folk. Some swear it works.";
   }
   // ---- artifacts: every perk in three forms
   for(int p=1;p<P_COUNT;p++){
     const PerkDef& pk=PERKS[p];
-    { ItemDef& d=NI(string(pk.noun)+" Relic",IK_TRINKET,3,SP_I_RELIC,180); d.perk=p; d.desc="Recovered from a Concord vault. It changes how you fight."; }
+    { ItemDef& d=NI(string(pk.noun)+" Relic",IK_TRINKET,3,SP_I_RELIC,180); d.perk=p; d.desc="Recovered from an Imperial vault. It changes how you fight."; }
     { ItemDef& d=NI(string(pk.noun)+" Graft",IK_IMPLANT,3,SP_I_IMPLANT,200); d.perk=p; d.flat[ST_HP]=3; d.desc="Black-lab graft built around a single obsession."; }
-    { ItemDef& d=NI(string(pk.noun)+" Sigil",IK_TRINKET,4,SP_I_RELIC,320); d.perk=p; d.pct[ST_HP]=-10; d.flat[ST_CRIT]=5; d.flat[ST_ACC]=5; d.desc="Murmur script etched in bone. Power, at a price: -10% HP."; }
+    { ItemDef& d=NI(string(pk.noun)+" Sigil",IK_TRINKET,4,SP_I_RELIC,320); d.perk=p; d.pct[ST_HP]=-10; d.flat[ST_CRIT]=5; d.flat[ST_ACC]=5; d.desc="Ninefold Script etched in bone. Power, at a price: -10% HP."; }
   }
   // ---- cybernetics: replacement limbs and organs with an active ability (keys 1-4 in missions)
   { const char* MKN[4]={"Mk I","Mk II","Mk III","Saint-Grade"};
@@ -505,7 +509,7 @@ void BuildItems(){
       d.cslot=c.slot; d.ab=cb.ab; d.power=mk; d.dur=std::max(1,c.cd-(mk-1)/2);
       int v=cb.st==ST_SIGHT? (mk+1)/2 : cb.v*mk/2+cb.v/2; if(cb.pct) d.pct[cb.st]=v; else d.flat[cb.st]=v;
       if(mk==4) d.flat[ST_HP]+=6;
-      d.desc= mk==4? "Pre-Collapse cyberware from a Concord saint's reliquary. Nobody makes these any more."
+      d.desc= mk==4? "Pre-Unmaking cyberware from an Imperial saint's reliquary. Nobody makes these any more."
             : c.slot==0? "Surgical replacement arm. The old one goes in a jar, if you want it."
             : c.slot==1? "Replacement legs with ceramic joints. Rattles a little on stairs."
             : c.slot==2? "Your heart is now a machine. It does not skip beats, it schedules them."
@@ -529,24 +533,27 @@ void BuildItems(){
   struct MD{ const char* n; int heal,tier,val; const char* fl; };
   static const MD MDS[]={{"Gauze Roll",8,0,10,"Stops bleeding. Mostly."},{"Med-Patch",15,0,25,"Adhesive nano-patch."},{"Trauma Kit",30,1,55,"Field surgery in a pouch."},{"Nanite Injector",50,2,110,"Rebuilds tissue in seconds."},{"Saint's Draught",100,3,220,"Plague-saint's miracle tincture."}};
   for(auto& m:MDS){ ItemDef& d=NI(m.n,IK_MED,m.tier,SP_I_MED,m.val); d.power=m.heal; d.stack=5; d.desc=m.fl; }
+  // Bloom purges (the Bloom effect is applied by name in the use path)
+  { ItemDef& d=NI("Gwantso Ink Draught",IK_MED,0,SP_I_MED,30); d.power=5; d.stack=5; d.desc="Bitter black squid-ink tonic. Purges 40 Bloom."; }
   // ---- drugs
   struct DG{ const char* n; int buff,p,dur; const char* fl; };
-  static const DG DGS[]={{"Jolt",-1,2,0,"Military stimulant. +AP now."},{"Focus",B_ACC,15,3,"Narrows the world to the crosshair."},{"Rage",B_MDMG,30,3,"Gorvak pit-drug. Red mist in a vial."},
+  static const DG DGS[]={{"Jolt",-1,2,0,"Military stimulant. +AP now."},{"Focus",B_ACC,15,3,"Narrows the world to the crosshair."},{"Rage",B_MDMG,30,3,"Legion arena-drug. Red mist in a vial."},
     {"Ghost",B_CLOAK,1,2,"Skin goes dull and cold. Hard to see."},{"Ironhide",B_ARMOR,3,3,"Hardens skin into horn."},{"Antitox",B_RTOX,50,4,"Cures poison and stiffens the lungs."},
-    {"Coolant Gel",B_RFIRE,50,4,"Smear on. Cures burns."},{"Regen Serum",B_REGEN,3,5,"Accelerated healing over time."},{"Psi-Salt",B_PSI,15,4,"Crystallised choir-tears. Sharpens the mind."},{"Clarity",B_SIGHT,3,4,"Removes stun. Widens the eyes."}};
+    {"Coolant Gel",B_RFIRE,50,4,"Smear on. Cures burns."},{"Regen Serum",B_REGEN,3,5,"Accelerated healing over time."},{"Essence Salt",B_PSI,15,4,"Crystallised raw magic. Sharpens the mind, feeds the Bloom."},{"Clarity",B_SIGHT,3,4,"Removes stun. Widens the eyes."}};
   const char* GR[3]={"Cut","Pure","Military"};
   for(auto& g:DGS) for(int q=0;q<3;q++){
     ItemDef& d=NI(string(g.n)+" ("+GR[q]+")",IK_DRUG,q+ (q==2?1:0),SP_I_DRUG,20+q*30);
     d.sub=g.buff; d.power = g.buff==-1? g.p+q : g.p*(2+q)/2; d.dur=g.dur+q; d.stack=5; d.desc=g.fl;
   }
+  { ItemDef& d=NI("Leadroot Tonic",IK_DRUG,1,SP_I_DRUG,45); d.sub=B_RTOX; d.power=20; d.dur=3; d.stack=5; d.desc="Earthy, foul, effective. Purges 20 Bloom and steadies you against toxins."; }
   // ---- ammo & fuel
   { ItemDef& d=NI("Ammo Pack (S)",IK_AMMO,0,SP_I_AMMO,15); d.power=12; d.stack=10; d.desc="Mixed rounds, loose."; }
   { ItemDef& d=NI("Ammo Pack (M)",IK_AMMO,1,SP_I_AMMO,30); d.power=25; d.stack=10; d.desc="A brick of universal cartridges."; }
-  { ItemDef& d=NI("Ammo Pack (L)",IK_AMMO,2,SP_I_AMMO,55); d.power=50; d.stack=10; d.desc="Concord ammo crate, still sealed."; }
+  { ItemDef& d=NI("Ammo Pack (L)",IK_AMMO,2,SP_I_AMMO,55); d.power=50; d.stack=10; d.desc="Legion ammo crate, still sealed."; }
   { ItemDef& d=NI("Fuel Cell",IK_FUEL,1,SP_I_FUEL,40); d.power=1; d.stack=5; d.desc="Use aboard the ship for +1 jump fuel."; }
   // ---- grenades
   static const char* GN[]={"Frag Grenade","Incendiary Grenade","EMP Grenade","Gas Grenade","Smoke Grenade","Flashbang","Cryo Grenade","Void Charge","Cluster Bomb","Shock Grenade"};
-  static const char* GF[]={"Shrapnel in a can.","Spreads burning gel.","Fries machines and drones.","Releases toxic gas.","Blocks line of sight.","Stuns the living.","Freezes and extinguishes.","Collapses space: pulls everything in.","Scatters bomblets.","Electrifies; deadly near water."};
+  static const char* GF[]={"Shrapnel in a can.","Spreads burning gel.","Fries constructs and wisps.","Releases toxic gas.","Blocks line of sight.","Stuns the living.","Freezes and extinguishes.","Collapses space: pulls everything in.","Scatters bomblets.","Electrifies; deadly near water."};
   for(int g=0;g<10;g++) for(int mk=1;mk<=4;mk++){
     ItemDef& d=NI(string(GN[g])+" Mk "+ROMAN[mk-1],IK_GRENADE,mk-1,SP_I_GREN,20+mk*20); d.sub=g; d.power=mk; d.stack=5; d.desc=GF[g];
   }
@@ -580,7 +587,7 @@ Inst RandomLoot(int maxTier,int faction){
     int id=TIERS[tier][rng.next()%TIERS[tier].size()]; const ItemDef& d=ITEMS[id];
     bool cons = d.kind>=IK_MED;
     if(roll<=60 && !cons) continue;
-    if(faction==F_MURMUR && d.name.find("Murmur")==string::npos && rng.chance(8)) continue;
+    if(faction==F_MURMUR && d.name.find("Bloom")==string::npos && rng.chance(8)) continue;
     return MakeInst(id, d.kind==IK_AMMO?1:1);
   }
   return MakeInst(TIERS[tier][rng.next()%TIERS[tier].size()]);
@@ -601,7 +608,7 @@ string ItemStatText(const ItemDef& d){
     if(d.pct[i]) s+=string(STAT_NAME[i])+" "+Sgn(d.pct[i])+"%\n";
   }
   if(d.kind==IK_MED) s+="Heals "+std::to_string(d.power)+" HP. Cures bleeding.\n";
-  if(d.kind==IK_DRUG){ static const char* BN[]={"Accuracy","Melee damage","Cloak","Armor","Regeneration","Psi","Toxin resist","Fire resist","Sight"};
+  if(d.kind==IK_DRUG){ static const char* BN[]={"Accuracy","Melee damage","Cloak","Armor","Regeneration","Essence","Toxin resist","Fire resist","Sight"};
     if(d.sub<0) s+="+"+std::to_string(d.power)+" AP immediately.\n"; else if(d.sub<B_COUNT) s+=string(BN[d.sub])+" +"+std::to_string(d.power)+(d.sub==B_CLOAK?"":"")+" for "+std::to_string(d.dur)+" turns.\n"; }
   if(d.kind==IK_GRENADE) s+="Throw range 6. Power "+std::to_string(d.power)+".\n";
   if(d.kind==IK_TOOL) s+="Grade "+std::to_string(d.power)+".\n";
@@ -629,12 +636,12 @@ CyberDef CYBER[CA_COUNT]={
   {"Smart-Link","Link","A guided shot: +40-70 accuracy and a guaranteed critical.",0,3,0,TG_ENEMY,3},
   {"Ghost Weave","Ghost","Bend light around you: cloaked for 1-2 turns.",1,5,0,TG_SELF,3},
 };
-const char* ENV_NAME[ENV_COUNT]={"Derelict Hull","Cryo Vault","Overgrown Bio-Lab","Foundry Deck","Reaver Scrapyard","Reactor Ring"};
+const char* ENV_NAME[ENV_COUNT]={"Undertier","Spire Tier","Overgrowth","Exile Ark","The Pale","Essence Well"};
 const char* RT_NAME[RT_COUNT]={"Corridor","Crew Quarters","Mess Hall","Cargo Bay","Medbay","Laboratory","Engine Room","Bridge","Armory","Hydroponics"};
 const char* ENV_DESC[ENV_COUNT]={
-  "Cold steel corridors. Nothing special, which is what should worry you.",
-  "Frost on every surface and meltwater on the floor. Shock weapons love it here.",
-  "Something grew in here. Toxic spores and burst canisters everywhere.",
-  "Molten light, fuel barrels and steam pipes. Bring a fire extinguisher, or a lighter.",
-  "Junk walls and scrap barricades. Lots of cover, lots of crates.",
-  "Red alarm lights and live terminals. The reactor hums under your boots."};
+  "Rain-slick floors, pink and cyan neon, red lanterns and noodle-stall clutter. Every wall is plastered with Ninefold posters.",
+  "White marble, jade and thin gold trim under cold clean light. Polished floors and meltwater channels: shock weapons love it here.",
+  "Lucina's jungle grows through ruined Imperial concrete. Violet spores, floating motes, Bloom in the air, and time runs wrong.",
+  "Rusted decks of the Ark Aquila under Senate eagle banners. Barrel fires, fuel drums and steam. Bring an extinguisher, or a lighter.",
+  "Ash-white dust and sickly yellow light. Specimen pens, warning wards and junk barricades. Lots of cover, and the air itself Blooms you.",
+  "An Elf ritual reactor. A violet well glows under floating rings of script, and raw Essence soaks into everything."};

@@ -161,12 +161,18 @@ static bool Cut(float x,float z){ // walls between the camera and the player bec
 static float z_hack(int y){ return y+0.85f; }
 struct EnvLook{ Color floor,floor2,wall,wall2,trim,stripe,lamp; Vector3 amb,sunCol; Color fog; float fogNear,fogFar; };
 static const EnvLook ENVL[ENV_COUNT]={
-  /*hull*/    {{58,61,68,255},{70,66,56,255},{70,74,84,255},{64,68,78,255},{100,104,116,255},{180,90,40,255},{200,225,255,255},{0.30f,0.31f,0.37f},{0.30f,0.31f,0.38f},{6,8,14,255},9,22},
-  /*cryo*/    {{78,92,106,255},{96,112,128,255},{96,110,128,255},{84,98,116,255},{215,232,245,255},{110,190,255,255},{170,220,255,255},{0.34f,0.40f,0.50f},{0.32f,0.38f,0.48f},{26,38,54,255},8,20},
-  /*bio*/     {{50,60,46,255},{40,70,38,255},{60,72,58,255},{52,66,50,255},{96,128,74,255},{150,235,60,255},{170,255,120,255},{0.22f,0.30f,0.20f},{0.24f,0.32f,0.22f},{8,18,8,255},7,19},
-  /*foundry*/ {{64,54,48,255},{90,60,40,255},{82,68,58,255},{72,60,52,255},{126,100,74,255},{255,140,40,255},{255,170,90,255},{0.36f,0.26f,0.18f},{0.42f,0.28f,0.18f},{30,12,6,255},8,20},
-  /*scrap*/   {{68,62,54,255},{60,70,64,255},{88,78,64,255},{64,82,80,255},{130,116,90,255},{220,190,60,255},{255,220,160,255},{0.32f,0.30f,0.26f},{0.34f,0.31f,0.26f},{18,15,10,255},9,22},
-  /*reactor*/ {{50,50,60,255},{40,60,70,255},{62,60,74,255},{56,54,68,255},{112,100,124,255},{255,60,50,255},{255,120,110,255},{0.20f,0.19f,0.26f},{0.26f,0.20f,0.26f},{22,6,10,255},8,20}};
+  // Undertier: wet black asphalt, grimy violet-grey concrete, neon pink stripe, magenta night haze
+  /*hull*/    {{36,38,48,255},{46,40,52,255},{66,60,72,255},{56,60,70,255},{92,84,104,255},{255,60,170,255},{210,170,255,255},{0.22f,0.21f,0.32f},{0.26f,0.24f,0.36f},{20,8,28,255},8,20},
+  // Spire Tier: white marble, pale jade, gold trim, cold clean light
+  /*cryo*/    {{206,208,204,255},{158,204,184,255},{222,224,218,255},{196,216,206,255},{204,168,84,255},{80,196,156,255},{226,242,255,255},{0.50f,0.53f,0.58f},{0.40f,0.42f,0.48f},{58,72,82,255},9,22},
+  // Overgrowth: moss-stained Imperial concrete, violet-green bioluminescence
+  /*bio*/     {{62,66,58,255},{50,78,54,255},{100,100,90,255},{84,92,80,255},{124,120,104,255},{180,100,255,255},{190,160,255,255},{0.18f,0.22f,0.24f},{0.22f,0.26f,0.26f},{14,10,26,255},7,19},
+  // Exile Ark: rust plating, brass, firelight
+  /*foundry*/ {{78,60,48,255},{96,64,42,255},{96,72,58,255},{78,76,74,255},{150,118,74,255},{226,176,60,255},{255,168,90,255},{0.32f,0.22f,0.18f},{0.40f,0.26f,0.18f},{30,12,8,255},8,20},
+  // The Pale: ash-white dust, bleached walls, sickly yellow light
+  /*scrap*/   {{164,158,140,255},{140,134,112,255},{170,164,146,255},{144,142,126,255},{112,104,84,255},{230,216,70,255},{255,238,140,255},{0.44f,0.42f,0.28f},{0.40f,0.38f,0.24f},{92,88,56,255},7,19},
+  // Essence Well: dark slate, violet and blue glow
+  /*reactor*/ {{40,38,56,255},{46,50,80,255},{58,54,82,255},{50,52,76,255},{140,120,196,255},{170,90,255,255},{150,140,255,255},{0.18f,0.16f,0.30f},{0.22f,0.18f,0.34f},{18,8,34,255},8,20}};
 static const EnvLook& EL(){ return ENVL[std::max(0,std::min(ENV_COUNT-1,MS.env))]; }
 // ---------------------------------------------------------------- room themes
 // Cell.rt picks a floor material + wall dressing per room; colours are tinted toward the environment palette.
@@ -179,7 +185,12 @@ static int ThemeOf(int x,int y){
   if(!InB(x,y)) return RT_HALL; const Cell& c=At(x,y); if(c.rt<RT_COUNT&&(c.rt||!WallLike(c.t))) return c.rt<RT_COUNT?c.rt:RT_HALL;
   for(int k=0;k<4;k++){ int nx=x+FDX[k], ny=y+FDZ[k]; if(InB(nx,ny)&&!WallLike(At(nx,ny).t)&&At(nx,ny).rt&&At(nx,ny).rt<RT_COUNT) return At(nx,ny).rt; }
   return RT_HALL; }
-static Color ThemeWall(int th,const EnvLook& E){
+// how strongly the environment palette overrides the room-theme colours (keeps every env recognisable)
+static const float ENVPULL[ENV_COUNT]={0.6f,0.6f,0.62f,0.45f,0.6f,0.55f};
+static float EnvPull(){ return ENVPULL[std::max(0,std::min(ENV_COUNT-1,MS.env))]; }
+static Color ThemeWall0(int th,const EnvLook& E);
+static Color ThemeWall(int th,const EnvLook& E){ Color c=ThemeWall0(th,E); return th==RT_HALL? c : Mx(c,E.wall,EnvPull()); }
+static Color ThemeWall0(int th,const EnvLook& E){
   switch(th){
     case RT_QUARTERS: return Mx(E.wall,{112,92,74,255},0.35f);  case RT_MESS:   return Mx(E.wall,{140,132,116,255},0.3f);
     case RT_CARGO:    return Mx(E.wall,{96,92,72,255},0.3f);    case RT_MEDBAY: return Mx(E.wall,{196,204,214,255},0.6f);
@@ -214,24 +225,21 @@ static Color FloorCol(const Cell& c,int x,int y){
     case RT_ENGINE:   b={34,32,34,255}; break;                case RT_BRIDGE: b=Mx({28,32,42,255},b,0.2f); break;
     case RT_ARMORY:   b=Mx(b,{82,72,72,255},0.35f); break;    case RT_HYDRO:  b=Mx(b,{56,78,64,255},0.5f); break;
     case RT_MESS:     b=Mx(b,{120,118,110,255},0.3f); break; default: break; }
-  if(MS.env==ENV_BIO&&Hash(x*3,y*7)%5==0) b=Mx(b,{40,90,30,255},0.6f);   // moss
-  if(MS.env==ENV_SCRAP&&Hash(x*5,y)%4==0) b=Mx(b,{110,70,40,255},0.35f); // rust plates
+  if(c.t==T_FLOOR&&c.rt!=RT_HALL) b=Mx(b,E.floor,EnvPull());
+  switch(MS.env){
+    case ENV_HULL:    if(Hash(x*3,y*7)%4==0) b=Dk(b,0.78f); break;                               // wet patches
+    case ENV_CRYO:    if(Hash(x*3,y*7)%6==0) b=Mx(b,E.floor2,0.7f); break;                         // jade slabs
+    case ENV_BIO:     if(Hash(x*3,y*7)%4==0) b=Mx(b,{46,84,46,255},0.6f); break;                  // moss
+    case ENV_FOUNDRY: if(Hash(x*5,y)%4==0) b=Mx(b,{116,66,36,255},0.4f); else if(Hash(x*5,y)%4==1) b=Mx(b,{84,84,82,255},0.4f); break; // patched plates
+    case ENV_SCRAP:   if(Hash(x*5,y)%3==0) b=Mx(b,{196,190,170,255},0.5f); break;                 // ash drifts
+    case ENV_REACTOR: if(Hash(x*5,y)%5==0) b=Mx(b,{60,50,96,255},0.5f); break;
+  }
   if(c.t==T_RUBBLE) b={64,60,56,255};
   if((x+y)%2) n+=0.025f;
   return Dk(b,1+n);
 }
-// per-environment set dressing on full-height walls
-static void EnvWall(int x,int y,float cx,float cz,float H){
-  uint32_t h=Hash(x*13+1,y*7+3);
-  switch(MS.env){
-    case ENV_CRYO: Box(cx,H+0.07f,cz,1.0f,0.05f,1.0f,{235,245,255,255}); if(h%3==0) for(int i=0;i<3;i++) Frust(x+0.2f+i*0.3f,H-0.25f-(h>>(i*3))%3*0.05f,cz,0,0,0.05f,0.05f,0.25f+(h>>(i*3))%3*0.05f,4,{200,230,255,200},K_TRANS); break;
-    case ENV_BIO: if(h%3==0) for(int i=0;i<2;i++){ float len=0.4f+((h>>(i*4))%5)*0.12f; Frust(x+0.25f+i*0.5f,H-len,cz,0.015f,0.015f,0.04f,0.04f,len,4,{60,110,44,255}); }
-      if(h%7==0) Sph(cx,H-0.1f,cz,0.08f,2,5,{170,255,90,255},K_EMIT); break;
-    case ENV_FOUNDRY: if(h%4==0) Box(cx,0.06f,cz,1.02f,0.05f,1.02f,{255,110,30,255},K_EMIT); break;
-    case ENV_SCRAP: if(h%3==0) Box(cx,0.6f,cz,1.02f,0.3f+(h%3)*0.1f,0.5f,(h%2)?Color{150,70,50,255}:Color{60,120,110,255}); if(h%5==0) Box(cx,0.9f,cz,1.03f,0.06f,0.8f,{230,80,140,255}); break;
-    case ENV_REACTOR: if(h%6==0){ Push(cx,H-0.12f,cz,TT*220+h%90); Box(0,0,0,1.06f,0.08f,0.12f,{255,50,40,255},K_EMIT); Pop(); } break;
-  }
-}
+// per-environment set dressing on top of full-height walls (EnvWall is defined after the dressing helpers)
+static void EnvWall(int x,int y,float cx,float cz,float H);
 
 // ---- wall faces: dressing on the side of a wall that looks into a room. Local frame: x along the face
 // (-0.5..0.5), y up, z out of the wall (face plane at z=0).
@@ -243,6 +251,234 @@ static void Screen(float x,float y,float z,float w,float h,Color sc,uint32_t hs,
   int rows=std::max(2,(int)(h/0.05f)); for(int r=0;r<rows;r++){ float lw=w*(0.3f+((hs>>(r*3))%6)*0.1f); if(lw>w*0.9f) lw=w*0.9f;
     Box(x-w/2+0.03f+lw/2,y+h/2-0.03f-r*(h-0.04f)/rows,z+0.03f,lw,0.018f,0.01f,(r==(int)(TT*2+hs)%rows)?Mx(sc,WHITE,0.5f):sc,K_EMIT); }
 }
+// ---------------------------------------------------------------- environment dressing (lore v2)
+// Shared pieces: abstract script strokes, neon boards, paper lanterns, banners, cages, wards, script rings.
+static const Color GOLDT={214,176,84,255}, JADE={150,204,178,255}, MARBLE={232,233,228,255};
+static int EnvIx(){ return std::max(0,std::min(ENV_COUNT-1,MS.env)); }
+// a column of abstract brush-stroke glyphs filling a w x h box on a face (local x/y at depth z, facing +z)
+static void Glyphs(float x,float y,float z,float w,float h,uint32_t s,Color c,int k){
+  int rows=std::max(1,(int)(h/std::max(0.05f,w*0.95f)+0.5f)); float rh=h/rows, sw=std::max(0.016f,w*0.11f);
+  for(int r=0;r<rows;r++){ uint32_t q=Hash(s*7+r*13+1,r*7+3); float cy=y+h/2-rh*(r+0.5f); int n=2+q%3;
+    for(int i=0;i<n;i++){ uint32_t g=(q>>(i*5+2))&31; float o=(float)((g>>3)%3)-1.f;
+      switch(g%5){
+        case 0: Box(x,cy+o*rh*0.28f,z,w*0.8f,sw,0.008f,c,k); break;
+        case 1: Box(x+o*w*0.28f,cy,z,sw,rh*0.72f,0.008f,c,k); break;
+        case 2: Push(x+o*w*0.12f,cy,z,0); Rot(((g>>3)&1)?35.f:-35.f,0,0,1); Box(0,0,0,sw,rh*0.75f,0.008f,c,k); Pop(); break;
+        case 3: Box(x+(((g>>3)&1)?0.26f:-0.26f)*w,cy+rh*0.22f,z,sw*1.5f,sw*1.5f,0.008f,c,k); break;
+        default: Box(x,cy-rh*0.3f,z,w*0.6f,sw,0.008f,c,k); Box(x-w*0.28f,cy,z,sw,rh*0.62f,0.008f,c,k); break; } } }
+}
+static Color NeonCol(uint32_t s){ return (s%2)? Color{255,64,176,255} : Color{50,226,255,255}; }
+static float NeonOn(uint32_t s){ if(s%5) return 1.f; float f=fmodf(TT*1.7f+(s%97)*0.13f,3.1f); return (f<0.08f||(f>0.3f&&f<0.36f))?0.2f:1.f; }
+// neon sign board (face frame); twoSided draws tubes and glyphs on both faces (for signs that stick out of a wall)
+static void NeonBoard(float x,float y,float z,float w,float h,uint32_t s,bool twoSided=false){
+  Color nc=NeonCol(s>>3); float on=NeonOn(s); Color tube= on>0.5f? nc : Dk(nc,0.3f), gl= on>0.5f? Mx(nc,WHITE,0.5f) : Dk(nc,0.25f);
+  Box(x,y,z,w+0.05f,h+0.05f,0.04f,{16,14,22,255});
+  for(int side=0;side<(twoSided?2:1);side++){ float zf= side? -1.f:1.f, zz=z+zf*0.024f;
+    Box(x,y+h/2,zz,w,0.022f,0.012f,tube,K_EMIT); Box(x,y-h/2,zz,w,0.022f,0.012f,tube,K_EMIT);
+    Box(x-w/2,y,zz,0.022f,h,0.012f,tube,K_EMIT); Box(x+w/2,y,zz,0.022f,h,0.012f,tube,K_EMIT);
+    Glyphs(x,y,zz+zf*0.003f,w*0.6f,h*0.82f,s,gl,K_EMIT); }
+}
+static void Lantern(float x,float y,float z,float s,uint32_t hs){
+  float sway=sinf(TT*1.3f+(hs%50))*5.f;
+  Push(x,y,z); Rot(sway,0,0,1);
+  Box(0,-0.05f*s,0,0.008f,0.1f*s,0.008f,{20,18,18,255});
+  Cyl(0,-0.13f*s,0,0.035f*s,0.045f*s,0.03f*s,6,{34,24,20,255});
+  Push(0,-0.235f*s,0,0,1,1.25f,1); Sph(0,0,0,0.095f*s,3,6,(hs%7==0)?Color{255,160,50,255}:Color{240,48,34,255},K_EMIT); Pop();
+  Cyl(0,-0.37f*s,0,0.045f*s,0.035f*s,0.03f*s,6,{34,24,20,255});
+  Box(0,-0.42f*s,0,0.014f,0.08f*s,0.014f,{240,190,60,255});
+  Pop();
+}
+// sagging cable along the face's x axis
+static void Droop(float x0,float x1,float y,float z,float sag,float r,Color c){
+  const int n=6;
+  for(int i=0;i<n;i++){ float u0=(float)i/n,u1=(float)(i+1)/n; float ya=y-sag*4*u0*(1-u0), yb=y-sag*4*u1*(1-u1);
+    float dx=(x1-x0)/n, dy=yb-ya; Push(x0+(u0+u1)/2*(x1-x0),(ya+yb)/2,z,0); Rot(atan2f(dy,dx)*RAD2DEG,0,0,1); Box(0,0,0,sqrtf(dx*dx+dy*dy)+0.012f,r,r,c); Pop(); }
+}
+// Senate-in-Exile banner: purple cloth, gold border, abstract eagle (face frame, hanging from y=top)
+static void Banner(float x,float top,float z,float w,float h,uint32_t s){
+  Color pu={92,34,124,255}, pd={66,24,90,255}, gd={226,180,64,255};
+  Box(x,top+0.02f,z,w+0.12f,0.035f,0.035f,{120,92,50,255}); Sph(x-w/2-0.07f,top+0.02f,z,0.03f,2,5,gd); Sph(x+w/2+0.07f,top+0.02f,z,0.03f,2,5,gd);
+  Push(x,top,z,0); Rot(sinf(TT*1.1f+(s%40))*2.f,1,0,0);
+  Box(0,-h/2,0,w,h,0.02f,pu);
+  for(int sd=-1;sd<=1;sd+=2){ Box(sd*(w/2-0.025f),-h/2,0.013f,0.022f,h,0.006f,gd); Box(sd*w/4,-h-0.07f,0,w/2-0.03f,0.14f,0.02f,pd); }
+  Box(0,-0.05f,0.013f,w,0.022f,0.006f,gd); Box(0,-h+0.02f,0.013f,w-0.04f,0.018f,0.006f,gd);
+  float ey=-h*0.45f; float zf=0.0145f;
+  Box(0,ey,zf,0.055f,0.15f,0.006f,gd); Box(0,ey+0.1f,zf,0.04f,0.045f,0.006f,gd); Box(0.03f,ey+0.095f,zf,0.025f,0.015f,0.006f,gd);
+  for(int sd=-1;sd<=1;sd+=2){ Push(sd*0.075f,ey+0.035f,zf,0); Rot(sd*28.f,0,0,1); Box(0,0,0,0.14f,0.035f,0.006f,gd); Pop();
+    Push(sd*0.08f,ey-0.005f,zf,0); Rot(sd*48.f,0,0,1); Box(0,0,0,0.12f,0.024f,0.006f,gd); Pop();
+    Push(sd*0.025f,ey-0.1f,zf,0); Rot(sd*-20.f,0,0,1); Box(0,0,0,0.022f,0.07f,0.006f,gd); Pop(); }
+  Pop();
+}
+// specimen pen against a wall (face frame)
+static void Cage(float x,float w,uint32_t s,bool near){
+  Color mt={74,72,62,255}, bar={124,120,104,255}; float d=0.36f;
+  Box(x,0.04f,d/2,w,0.08f,d,mt); Box(x,1.0f,d/2,w,0.06f,d,mt); Box(x,0.52f,0.012f,w,0.9f,0.02f,{34,34,28,255});
+  for(int i=0;i<=7;i++) Box(x-w/2+0.02f+i*(w-0.04f)/7,0.52f,d-0.015f,0.022f,0.9f,0.022f,bar);
+  for(int sd=-1;sd<=1;sd+=2) for(int i=0;i<3;i++) Box(x+sd*(w/2-0.012f),0.52f,0.05f+i*0.14f,0.022f,0.9f,0.022f,bar);
+  Box(x,0.5f,d-0.015f,w,0.03f,0.03f,mt);
+  if(!near) return;
+  if(s%2){ Push(x+0.05f,0.08f,0.17f,0,1.f,0.8f,1.f); Sph(0,0.16f,0,0.13f,3,6,{54,50,46,255}); Sph(0.08f,0.3f,0.04f,0.08f,2,5,{60,56,50,255}); Pop();
+    bool bl=fmodf(TT*0.4f+(s%9),2.f)<0.1f; if(!bl){ Box(x+0.11f,0.33f,0.25f,0.02f,0.012f,0.01f,{230,230,120,255},K_EMIT); Box(x+0.16f,0.33f,0.24f,0.02f,0.012f,0.01f,{230,230,120,255},K_EMIT); } }
+  else { Cyl(x,0.08f,0.18f,0.1f,0.1f,0.34f,8,{200,210,120,90},K_TRANS); Cyl(x,0.08f,0.18f,0.07f,0.07f,0.2f,8,{170,200,70,255},K_EMIT); Cyl(x,0.42f,0.18f,0.11f,0.11f,0.04f,8,mt); }
+  Box(x+w/2-0.06f,1.07f,d-0.02f,0.05f,0.04f,0.02f,Blink(0.9f,(s%10)*0.1f,0.7f)?Color{255,230,80,255}:Color{80,70,20,255},K_EMIT);
+}
+// hexagonal ward-glyph warning plaque (face frame)
+static void WardPlaque(float x,float y,float z,float r,uint32_t s){
+  Color yl={255,226,70,255}; float p=0.65f+0.35f*sinf(TT*2.2f+(s%30)); Color c=Dk(yl,p);
+  DiscZ(x,y,z,r,0.03f,6,{44,40,30,255}); DiscZ(x,y,z+0.01f,r*0.86f,0.026f,6,{24,22,18,255});
+  for(int i=0;i<6;i++){ float a=i*PI/3+PI/6; Push(x+cosf(a)*r*0.72f,y+sinf(a)*r*0.72f,z+0.04f,0); Rot(a*RAD2DEG+90,0,0,1); Box(0,0,0,r*0.62f,0.016f,0.008f,c,K_EMIT); Pop(); }
+  Glyphs(x,y,z+0.042f,r*0.7f,r*0.7f,s,c,K_EMIT);
+}
+// ring of script segments lying in the local xz plane (tilt 90 about x stands it up facing +z)
+static void ScriptRing(float cx,float cy,float cz,float r,float spin,float tilt,uint32_t s,Color c,int n=14){
+  Push(cx,cy,cz,0); if(tilt!=0) Rot(tilt,1,0,0); Rot(spin,0,1,0);
+  for(int i=0;i<n;i++){ uint32_t g=Hash(s+i,i*3+1); if(g%6==0) continue; float a=i*2*PI/n; float len=2*PI*r/n*(0.5f+(g%4)*0.12f);
+    Push(cosf(a)*r,0,sinf(a)*r,-a*RAD2DEG); Box(0,0,0,0.018f,0.02f+(g%3)*0.012f,len,c,K_EMIT); if(g%3==0) Box(0.03f,0,0,0.035f,0.012f,0.012f,c,K_EMIT); Pop(); }
+  Pop();
+}
+static void FireBarrel(float x,float z,uint32_t s){
+  Color rust={112,62,36,255};
+  Cyl(x,0,z,0.17f,0.18f,0.5f,8,rust); Cyl(x,0.14f,z,0.186f,0.186f,0.04f,8,Dk(rust,0.65f)); Cyl(x,0.36f,z,0.186f,0.186f,0.04f,8,Dk(rust,0.65f));
+  Cyl(x,0.5f,z,0.18f,0.18f,0.025f,8,Dk(rust,0.5f)); Cyl(x,0.47f,z,0.15f,0.15f,0.04f,8,{30,14,8,255});
+  Cyl(x,0.5f,z,0.13f,0.13f,0.03f,8,{255,(unsigned char)(100+40*sinf(TT*9+s)),30,255},K_EMIT);
+  for(int i=0;i<3;i++){ float a=i*2.1f+(s%7); Box(x+cosf(a)*0.178f,0.25f,z+sinf(a)*0.178f,0.04f,0.03f,0.04f,{255,150,40,255},K_EMIT); }
+  for(int k=0;k<5;k++){ float ph=fmodf(TT*2.3f+k*0.2f+(s%13)*0.07f,1.f); float sz=0.13f*(1-ph)+0.02f;
+    Box(x+sinf(TT*7+k*1.7f)*0.05f*(1-ph),0.55f+ph*0.5f,z+cosf(TT*6+k)*0.05f*(1-ph),sz,sz*1.5f,sz,Mx({255,230,120,255},{255,70,20,255},ph),K_EMIT); }
+  for(int k=0;k<2;k++){ float ph=fmodf(TT*0.5f+k*0.5f+(s%11)*0.09f,1.f); Box(x+sinf(TT+k)*0.1f,1.0f+ph*0.9f,z,0.2f+ph*0.25f,0.16f,0.2f+ph*0.25f,{50,44,40,(unsigned char)(90*(1-ph))},K_TRANS); }
+}
+static void Fungus(float x,float y0,float z,uint32_t s){
+  Color gc= (s%3)? Color{150,76,240,255} : Color{70,220,140,255};
+  int n=3+s%3; for(int i=0;i<n;i++){ uint32_t q=Hash(s+i*5,i+9); float px=x+((int)(q%40)-20)/100.f, pz=z+((int)((q>>6)%40)-20)/100.f; float hh=0.05f+((q>>12)%10)*0.014f, r=0.03f+((q>>16)%5)*0.012f;
+    Cyl(px,y0,pz,0.012f,0.018f,hh,5,{200,194,214,255}); Push(px,y0+hh,pz,0,1,0.45f,1); Sph(0,0,0,r,2,6,gc,K_EMIT); Pop(); }
+}
+// tile tests shared by the dressing and the light list
+static int WallSide(int x,int y){ for(int k=0;k<4;k++) if(WallAt(x+FDX[k],y+FDZ[k])) return k; return -1; }
+static bool PlainFloor(const Cell& c){ return c.t==T_FLOOR&&!c.p&&!c.deco&&!c.tz; }
+static bool FireBarrelAt(int x,int y){ if(MS.env!=ENV_FOUNDRY||!InB(x,y)) return false; const Cell& c=At(x,y); return PlainFloor(c)&&WallSide(x,y)>=0&&Hash(x*7+1,y*3+5)%9==0; }
+static bool FungusAt(int x,int y){ if(MS.env!=ENV_BIO||!InB(x,y)) return false; const Cell& c=At(x,y); return PlainFloor(c)&&Hash(x*7+1,y*3+5)%6==0; }
+static bool WardFloorAt(int x,int y){ if(MS.env!=ENV_SCRAP||!InB(x,y)) return false; const Cell& c=At(x,y); return PlainFloor(c)&&Hash(x*7+1,y*3+5)%13==0; }
+static bool StallAt(int x,int y){ if(MS.env!=ENV_HULL||!InB(x,y)) return false; const Cell& c=At(x,y); return PlainFloor(c)&&WallSide(x,y)>=0&&Hash(x*7+1,y*3+5)%8==0; }
+static bool RingFloorAt(int x,int y){ if(MS.env!=ENV_REACTOR||!InB(x,y)) return false; const Cell& c=At(x,y); return PlainFloor(c)&&Hash(x*7+1,y*3+5)%14==0; }
+static uint32_t FaceHash(int x,int y,int k){ return Hash(x*41+k*7,y*23+k); }
+// does wall face (x,y,k) carry a neon board? 0 none, else colour seed
+static bool NeonFace(uint32_t h){ return MS.env==ENV_HULL&&(h%6)<=1; }
+static bool RingFace(uint32_t h){ return MS.env==ENV_REACTOR&&(h%3)==0; }
+
+// noodle-stall clutter on an Undertier floor tile, pushed against the wall on side k
+static void StallClutter(float cx,float cz,int k,uint32_t s){
+  Push(cx+FDX[k]*0.22f,0,cz+FDZ[k]*0.22f,atan2f((float)-FDX[k],(float)-FDZ[k])*RAD2DEG);
+  Color st= (s%2)? Color{210,50,50,255} : Color{40,130,210,255};
+  Cyl(-0.24f,0,0.12f,0.09f,0.11f,0.24f,6,st); Cyl(-0.24f,0.24f,0.12f,0.115f,0.115f,0.025f,8,Dk(st,1.2f));
+  Box(0.12f,0.11f,-0.06f,0.34f,0.22f,0.24f,{60,92,70,255}); Box(0.12f,0.225f,-0.06f,0.36f,0.012f,0.26f,{40,62,48,255});
+  for(int i=0;i<3;i++){ Cyl(0.0f+i*0.11f,0.23f,-0.06f,0.05f,0.035f,0.045f,8,{232,228,216,255}); Cyl(0.0f+i*0.11f,0.272f,-0.06f,0.052f,0.052f,0.008f,8,{200,40,36,255}); }
+  Box(0.22f,0.3f,0.1f,0.09f,0.08f,0.08f,{236,232,220,255}); Box(0.22f,0.346f,0.1f,0.07f,0.012f,0.06f,{200,40,36,255});
+  Box(-0.05f,0.04f,0.22f,0.16f,0.08f,0.12f,{220,210,170,255});
+  for(int i=0;i<2;i++){ float ph=fmodf(TT*0.45f+i*0.5f+(s%9)*0.1f,1.f); Box(0.05f+i*0.11f+sinf(TT*2+i)*0.03f,0.32f+ph*0.5f,-0.06f,0.06f+ph*0.08f,0.06f,0.06f+ph*0.08f,{220,220,230,(unsigned char)(80*(1-ph))},K_TRANS); }
+  Pop();
+}
+// env-specific dressing on a wall face (face frame). Returns true when it took the centre of the face.
+static bool EnvFace(int x,int y,int k,uint32_t h,int th,float H,bool pil,int along,int perp){
+  switch(MS.env){
+  case ENV_HULL: {
+    if(Hash(perp*3+k,along/2+7)%3!=0){ Droop(-0.5f,0.5f,H-0.14f,0.1f,0.06f+(h%4)*0.03f,0.022f,{22,22,26,255}); if(h%2) Droop(-0.5f,0.5f,H-0.2f,0.16f,0.12f+((h>>3)%3)*0.04f,0.018f,(h>>5)%2?Color{120,34,30,255}:Color{30,40,70,255}); }
+    int sel=(h>>4)%6; float sx= ((h>>8)%2)? 0.27f : -0.27f;
+    if(NeonFace(h)){ NeonBoard(sx,0.78f,0.04f,0.2f,0.74f,h); if((h>>11)%2) Lantern(-sx,H-0.1f,0.3f,1.f,h); return !pil; }
+    if(sel==2&&!pil){ // noodle stall front: counter, striped awning, lanterns
+      Box(0,0.4f,0.18f,0.9f,0.8f,0.32f,{80,48,40,255}); Box(0,0.82f,0.2f,0.96f,0.04f,0.38f,{150,130,100,255});
+      for(int i=0;i<3;i++){ Cyl(-0.28f+i*0.28f,0.84f,0.22f,0.06f,0.04f,0.05f,8,{232,228,216,255}); Cyl(-0.28f+i*0.28f,0.89f,0.22f,0.062f,0.062f,0.008f,8,{200,40,36,255}); }
+      Box(0,0.5f,0.345f,0.8f,0.5f,0.01f,{150,36,30,255}); Glyphs(0,0.5f,0.352f,0.28f,0.36f,h,{240,210,150,255},K_SOLID);
+      Push(0,H-0.22f,0.3f,0); Rot(-24,1,0,0); for(int i=0;i<6;i++) Box(-0.42f+i*0.168f,0,0,0.168f,0.02f,0.5f,i%2?Color{230,226,214,255}:Color{200,40,36,255}); Pop();
+      Lantern(-0.38f,H-0.3f,0.52f,0.9f,h); Lantern(0.38f,H-0.3f,0.52f,0.9f,h+3);
+      for(int i=0;i<2;i++){ float ph=fmodf(TT*0.4f+i*0.5f+(h%9)*0.1f,1.f); Box(-0.1f+i*0.2f,0.95f+ph*0.5f,0.22f,0.08f+ph*0.1f,0.07f,0.08f+ph*0.1f,{220,220,230,(unsigned char)(70*(1-ph))},K_TRANS); }
+      return true; }
+    if(sel==3&&!pil){ // posters
+      int n=2+h%2; for(int i=0;i<n;i++){ uint32_t q=Hash(h,i); float px=-0.3f+i*0.3f+((int)(q%10)-5)*0.01f, py=0.75f+((q>>4)%5)*0.04f; static const Color PC[4]={{196,60,64,255},{226,214,180,255},{60,150,160,255},{230,160,60,255}};
+        Color pc=PC[(q>>8)%4]; Push(px,py,0.034f,0); Rot(((int)((q>>12)%9)-4)*1.5f,0,0,1); Box(0,0,0,0.22f,0.32f,0.006f,pc); Glyphs(0,0.02f,0.005f,0.11f,0.24f,q,Dk(pc,0.35f),K_SOLID);
+        Box(0,-0.13f,0.005f,0.16f,0.02f,0.006f,Dk(pc,0.5f)); Pop(); }
+      return true; }
+    if(sel==4){ NeonBoard(0.42f,1.0f,0.26f,0.03f,0.3f,h^0x55,false); Push(0.42f,1.0f,0.22f,90); NeonBoard(0,0,0,0.3f,0.36f,h^0x99,true); Pop(); Box(0.42f,1.2f,0.12f,0.02f,0.02f,0.24f,{30,30,34,255}); }
+    if(sel==5) Lantern(sx,H-0.1f,0.3f,1.f,h);
+    return false; }
+  case ENV_CRYO: {
+    Box(0,0.33f,0.033f,1.0f,0.016f,0.012f,GOLDT);
+    int sel=(h>>4)%3;
+    if(sel==0&&!pil){ Color pc= (h>>7)%3==0? JADE : Color{238,236,226,255}; // calligraphy scroll
+      Box(0,0.76f,0.03f,0.38f,0.84f,0.02f,pc); Box(0,1.2f,0.045f,0.46f,0.035f,0.035f,GOLDT); Box(0,0.33f,0.045f,0.46f,0.035f,0.035f,GOLDT);
+      Glyphs(0,0.77f,0.042f,0.16f,0.66f,h,(h>>7)%3==0? Color{40,70,60,255} : Color{30,32,40,255},K_SOLID);
+      Box(0.12f,0.48f,0.043f,0.05f,0.05f,0.006f,{190,40,36,255}); return true; }
+    if(sel==1&&!pil){ for(int sd=-1;sd<=1;sd+=2){ Box(sd*0.32f,0.72f,0.03f,0.07f,0.9f,0.03f,{200,204,200,255}); Box(sd*0.32f,0.72f,0.048f,0.03f,0.82f,0.008f,{210,238,255,255},K_EMIT); }
+      DiscZ(0,0.8f,0.02f,0.16f,0.03f,10,GOLDT); DiscZ(0,0.8f,0.03f,0.13f,0.03f,10,JADE); Glyphs(0,0.8f,0.064f,0.1f,0.1f,h,{40,70,60,255},K_SOLID); return true; }
+    return false; }
+  case ENV_BIO: {
+    int nv=2+h%3; for(int i=0;i<nv;i++){ uint32_t q=Hash(h+i,i*5+2); float vx=-0.4f+i*0.8f/std::max(1,nv-1)+((int)(q%10)-5)*0.01f, len=0.3f+(q>>4)%7*0.11f;
+      Frust(vx,H-0.1f-len,0.05f+(q%3)*0.02f,0.012f,0.012f,0.02f,0.02f,len,4,{56,104,48,255});
+      for(int l=0;l<(int)(len/0.14f);l++){ Push(vx,H-0.16f-l*0.14f,0.07f,0); Rot(l%2?40.f:-40.f,0,0,1); Box(0.03f*(l%2?1:-1),0,0,0.07f,0.025f,0.04f,l%3?Color{70,140,56,255}:Color{90,170,70,255}); Pop(); } }
+    if(h%3==0){ // thick root clawing down the face
+      float rx=((h>>6)%2)? 0.3f : -0.3f; float px=rx, py=H; for(int s=0;s<5;s++){ float nx=px+((int)(Hash(h,s)%30)-15)/100.f, ny=py-0.26f; float dx=nx-px, dy=ny-py;
+        Push(px,py,0.06f,0); Rot(atan2f(dx,-dy)*RAD2DEG,0,0,1); Frust(0,-sqrtf(dx*dx+dy*dy),0,0.035f+0.01f*s,0.03f+0.01f*s,0.05f-0.004f*s+0.01f*s*0.5f,0.04f,sqrtf(dx*dx+dy*dy),5,{74,54,38,255}); Pop(); px=nx; py=ny; } }
+    if((h>>4)%4==0){ for(int i=0;i<3;i++){ uint32_t q=Hash(h,i+20); float fx=-0.3f+i*0.25f, fy=0.3f+(q%6)*0.1f; Push(fx,fy,0.0f,0,1,0.4f,1); Sph(0,0,0.0f,0.07f+(q>>4)%3*0.02f,2,6,(q>>7)%3?Color{180,100,255,255}:Color{110,255,170,255},K_EMIT); Pop(); } }
+    if((h>>4)%5==1){ Color kc={26,26,24,255}; float px=-0.2f, py=1.1f; for(int s=0;s<4;s++){ float nx=px+((int)(Hash(h,s+40)%24)-8)/100.f, ny=py-0.18f; Push((px+nx)/2,(py+ny)/2,0.032f,0); Rot(atan2f(nx-px,py-ny)*RAD2DEG,0,0,1); Box(0,0,0,0.02f,0.2f,0.008f,kc); Pop(); px=nx; py=ny; } }
+    return false; }
+  case ENV_FOUNDRY: {
+    int np=1+h%2; for(int i=0;i<np;i++){ uint32_t q=Hash(h,i+30); float pw=0.22f+(q%5)*0.05f, ph=0.2f+((q>>4)%5)*0.06f, px=-0.32f+((q>>8)%7)*0.1f, py=0.3f+((q>>12)%8)*0.1f;
+      Color pc= (q>>16)%3==0? Color{86,88,90,255} : (q>>16)%3==1? Color{128,70,40,255} : Color{104,84,60,255};
+      Box(px,py,0.036f,pw,ph,0.012f,pc); for(int b=0;b<4;b++) Box(px+(b%2?pw/2-0.025f:-pw/2+0.025f),py+(b<2?ph/2-0.025f:-ph/2+0.025f),0.044f,0.018f,0.018f,0.008f,Dk(pc,0.6f)); }
+    for(int i=0;i<2;i++){ uint32_t q=Hash(h,i+50); Box(-0.4f+(q%9)*0.1f,0.95f-(q>>4)%3*0.05f,0.032f,0.03f,0.3f+(q>>6)%3*0.1f,0.006f,{120,56,26,255}); }
+    if((h>>4)%3==0&&!pil){ Banner(0,H-0.12f,0.07f,0.42f,0.66f,h); return true; }
+    return false; }
+  case ENV_SCRAP: {
+    Box(0,0.2f,0.034f,1.0f,0.08f,0.01f,{206,200,182,255});
+    int sel=(h>>4)%4;
+    if(sel==0&&!pil){ Cage(0,0.84f,h,true); return true; }
+    if(sel==1){ WardPlaque(pil?0.3f:0,0.9f,0.03f,0.14f,h); HazardBand(0.48f,0.035f,0.06f,0.9f,8); return !pil; }
+    return false; }
+  case ENV_REACTOR: {
+    float p=0.55f+0.45f*sinf(TT*2.4f-along*0.7f); Box(0,0.28f,0.034f,1.0f,0.02f,0.01f,Dk(EL().stripe,p),K_EMIT);
+    if(RingFace(h)&&!pil){ DiscZ(0,0.8f,0.02f,0.22f,0.03f,10,{40,36,60,255}); Glyphs(0,0.8f,0.056f,0.12f,0.12f,h,{200,170,255,255},K_EMIT);
+      ScriptRing(0,0.8f,0.28f,0.3f,TT*40+(h%90),90,h,{130,70,235,255}); ScriptRing(0,0.8f,0.28f,0.22f,-TT*60,90,h+7,{70,110,235,255},10); return true; }
+    if((h>>4)%3==1&&!pil){ for(int sd=-1;sd<=1;sd+=2) Glyphs(sd*0.28f,0.75f,0.036f,0.09f,0.8f,h+sd,Dk({170,120,255,255},0.6f+0.4f*sinf(TT*1.5f+sd)),K_EMIT);
+      Frust(0,0.02f,0.12f,0.06f,0.06f,0.0f,0.0f,0.5f,4,{110,150,255,255},K_EMIT); return false; }
+    return false; }
+  }
+  (void)x; (void)y; (void)k; (void)th; return false;
+}
+
+// per-environment set dressing on top of full-height walls
+static void EnvWall(int x,int y,float cx,float cz,float H){
+  uint32_t h=Hash(x*13+1,y*7+3); float top=H+0.06f;
+  int open=-1; for(int k=0;k<4;k++){ int nx=x+FDX[k], ny=y+FDZ[k]; if(InB(nx,ny)&&!WallLike(At(nx,ny).t)&&At(nx,ny).t!=T_SPACE){ open=k; break; } }
+  switch(MS.env){
+    case ENV_HULL:
+      if(h%5==0){ Box(cx-0.1f,top+0.12f,cz,0.42f,0.24f,0.34f,{86,90,96,255}); Push(cx-0.1f,top+0.245f,cz,0); Cyl(0,0,0,0.12f,0.12f,0.01f,8,{30,30,34,255}); Rot(TT*300+h,0,1,0); Box(0,0.012f,0,0.22f,0.01f,0.04f,{110,114,120,255}); Pop(); }
+      else if(h%7==1){ Frust(cx+0.2f,top,cz-0.1f,0.012f,0.012f,0.01f,0.01f,0.7f,4,{40,40,44,255}); Box(cx+0.2f,top+0.7f,cz-0.1f,0.03f,0.03f,0.03f,Blink(0.7f,Hf(x,y),0.3f)?Color{255,40,60,255}:Color{60,10,20,255},K_EMIT); }
+      else if(h%7==3&&open>=0){ Push(cx,top+0.3f,cz,atan2f((float)FDX[open],(float)FDZ[open])*RAD2DEG); NeonBoard(0,0,0.3f,0.5f,0.26f,h,true); Box(-0.18f,-0.2f,0.3f,0.02f,0.3f,0.02f,{30,30,34,255}); Box(0.18f,-0.2f,0.3f,0.02f,0.3f,0.02f,{30,30,34,255}); Pop(); }
+      if(h%3==2) for(int i=0;i<3;i++) Box(cx,top+0.02f+i*0.035f,cz-0.12f+i*0.1f,1.0f,0.03f,0.03f,i==1?Color{110,30,30,255}:Color{24,24,28,255});
+      break;
+    case ENV_CRYO:
+      if(h%6==0){ Box(cx,top+0.04f,cz,0.34f,0.08f,0.34f,MARBLE); Frust(cx,top+0.08f,cz,0.12f,0.12f,0,0,0.34f,4,JADE); Box(cx,top+0.1f,cz,0.3f,0.02f,0.3f,GOLDT); }
+      break;
+    case ENV_BIO: {
+      Box(cx+(Hf(x,y)-0.5f)*0.1f,top+0.02f,cz+(Hf(y,x)-0.5f)*0.1f,0.8f+Hf(x+1,y)*0.2f,0.04f,0.7f+Hf(x,y+1)*0.3f,{50,92,44,255});
+      if(h%4==0) for(int i=0;i<4;i++){ Push(cx+((int)(Hash(h,i)%40)-20)/100.f,top+0.04f,cz+((int)(Hash(i,h)%40)-20)/100.f,i*70.f+h%60); Rot(50,1,0,0); Frust(0,0,0,0.008f,0.008f,0.06f,0.012f,0.26f,4,i%2?Color{70,150,60,255}:Color{50,120,48,255}); Pop(); }
+      if(h%5==1) Fungus(cx,top+0.04f,cz,h);
+      if(open>=0&&h%3==0){ float ox=cx+FDX[open]*0.5f, oz=cz+FDZ[open]*0.5f; for(int i=0;i<2;i++){ float o=(i?0.22f:-0.18f)+((int)(h%10)-5)*0.01f; float px=ox+(FDX[open]?0:o), pz=oz+(FDZ[open]?0:o);
+          float len=0.5f+((h>>(i*3))%5)*0.14f; Frust(px+FDX[open]*0.04f,top-len,pz+FDZ[open]*0.04f,0.03f,0.03f,0.05f,0.05f,len+0.02f,5,{78,58,40,255}); } }
+      break; }
+    case ENV_FOUNDRY:
+      if(h%5==0) for(int i=0;i<3;i++) Frust(cx-0.25f+i*0.25f,top,cz+((int)(Hash(h,i)%30)-15)/100.f,0.05f,0.05f,0,0,0.25f+(Hash(i,h)%3)*0.08f,4,{100,92,84,255});
+      else if(h%5==2){ Push(cx,top+0.02f,cz,(float)(h%40)-20); Box(0,0,0,0.6f,0.03f,0.45f,{120,68,38,255}); Box(0.1f,0.03f,0.05f,0.4f,0.03f,0.3f,{84,86,88,255}); Pop(); }
+      break;
+    case ENV_SCRAP:
+      Box(cx,top+0.015f,cz,0.92f,0.03f,0.92f,{198,192,174,255});
+      if(h%6==0){ Cyl(cx,top,cz,0.03f,0.04f,0.6f,6,{70,68,60,255}); float p=0.6f+0.4f*sinf(TT*2.5f+h); Box(cx,top+0.66f,cz,0.06f,0.1f,0.06f,Dk({255,228,80,255},p),K_EMIT); ScriptRing(cx,top+0.45f,cz,0.12f,TT*30,0,h,Dk({255,228,80,255},p),8); }
+      break;
+    case ENV_REACTOR:
+      if(h%5==0) ScriptRing(cx,top+0.45f+sinf(TT+h)*0.05f,cz,0.3f,TT*35+h%90,0,h,{130,70,235,255});
+      else if(h%4==1){ Frust(cx-0.1f,top,cz,0.05f,0.05f,0,0,0.32f,4,{120,150,255,255},K_EMIT); Frust(cx+0.08f,top,cz+0.06f,0.035f,0.035f,0,0,0.22f,4,{170,120,255,255},K_EMIT); }
+      break;
+  }
+}
+
 static void FaceFeature(int th,uint32_t h,float H,int x,int y){
   Color ac=Accent(th); int f=(h>>9)%5; const EnvLook& E=EL();
   switch(th){
@@ -315,22 +551,32 @@ static void FaceDress(int x,int y,int k,int th,float H,bool near){
     case 1: Box(0,0.43f,0.015f,0.96f,0.46f,0.03f,Dk(pc,0.92f)); Box(0,0.93f,0.015f,0.96f,0.46f,0.03f,pc); break;
     case 2: Box(0,0.68f,0.015f,0.96f,0.96f,0.03f,pc); if(near) for(int i=0;i<3;i++) Box(-0.3f+i*0.3f,0.68f,0.04f,0.05f,0.9f,0.03f,Dk(pc,0.82f)); break;
     default: Box(0,0.68f,0.012f,0.98f,0.98f,0.024f,Dk(pc,0.85f)); Box(0,0.68f,0.03f,0.78f,0.78f,0.02f,pc); break; }
-  Box(0,0.08f,0.035f,1.0f,0.16f,0.07f,Dk(pc,0.42f));            // skirting
+  Box(0,0.08f,0.035f,1.0f,0.16f,0.07f,MS.env==ENV_CRYO? JADE : MS.env==ENV_SCRAP? Dk(pc,0.7f) : Dk(pc,0.42f));            // skirting
   Box(0,H-0.07f,0.04f,1.0f,0.08f,0.08f,Mx(E.trim,pc,0.5f));      // cornice
   if(near&&(v==0||v==3)){ for(int i=0;i<4;i++) Box((i%2?0.42f:-0.42f),(i<2?0.25f:1.11f),0.035f,0.03f,0.03f,0.02f,dk); }
   bool pil= along%3==0;
-  if(pil){ Box(0,H/2,0.06f,0.16f,H,0.12f,Mx(E.trim,pc,0.3f)); Box(0,H-0.1f,0.16f,0.2f,0.12f,0.22f,Dk(E.trim,0.8f)); Box(0,0.1f,0.1f,0.22f,0.2f,0.2f,Dk(pc,0.5f));
+  int env=EnvIx();
+  if(pil&&(env==ENV_CRYO||env==ENV_BIO)){ // round Imperial / Spire columns
+    bool spire=env==ENV_CRYO; Color cm= spire? MARBLE : Color{132,130,118,255}; bool broken=!spire&&Hash(along,perp+k)%3==0;
+    Box(0,0.08f,0.13f,0.3f,0.16f,0.26f,Dk(cm,0.9f)); Cyl(0,0.16f,0.13f,0.1f,0.11f,broken?0.55f:H-0.4f,10,cm);
+    if(!broken){ Box(0,H-0.18f,0.13f,0.3f,0.1f,0.26f,spire?GOLDT:Dk(cm,0.92f)); Box(0,H-0.1f,0.13f,0.34f,0.06f,0.28f,cm); if(spire) Cyl(0,H-0.3f,0.13f,0.112f,0.112f,0.03f,10,GOLDT); }
+    else { Frust(0,0.71f,0.13f,0.1f,0.1f,0.05f,0.08f,0.1f,6,Dk(cm,0.8f)); Box(0.18f,0.04f,0.36f,0.14f,0.08f,0.12f,Dk(cm,0.85f)); }
+    if(!spire&&near) for(int i=0;i<3;i++) Frust(-0.06f+i*0.06f,0.3f+i*0.2f,0.24f,0.012f,0.012f,0.014f,0.014f,H-0.5f-i*0.2f,4,{60,112,50,255}); }
+  else if(pil){ Box(0,H/2,0.06f,0.16f,H,0.12f,Mx(E.trim,pc,0.3f)); Box(0,H-0.1f,0.16f,0.2f,0.12f,0.22f,Dk(E.trim,0.8f)); Box(0,0.1f,0.1f,0.22f,0.2f,0.2f,Dk(pc,0.5f));
     if(near) Box(0,H-0.17f,0.24f,0.1f,0.025f,0.06f,EL().lamp,K_EMIT); }
   // pipe runs: decided per wall line so they continue from tile to tile
-  if(near&&(th==RT_HALL||th==RT_ENGINE||th==RT_HYDRO||th==RT_CARGO)&&Hash(perp*5+k,th*7+19)%3!=0){
+  bool pipes= env==ENV_CRYO||env==ENV_REACTOR? false : env==ENV_BIO? th==RT_ENGINE : true;
+  if(pipes&&near&&(th==RT_HALL||th==RT_ENGINE||th==RT_HYDRO||th==RT_CARGO)&&Hash(perp*5+k,th*7+19)%3!=0){
     Color p1= th==RT_ENGINE?Color{130,96,60,255}:Color{92,98,108,255}; PipeA(-0.5f,1.08f,0.1f,90,1.0f,0.045f,p1);
     if(Hash(perp+k,77)%2) PipeA(-0.5f,0.98f,0.07f,90,1.0f,0.03f,th==RT_HYDRO?Color{70,120,90,255}:Color{170,60,40,255});
     if(!pil) Box(0.3f,1.04f,0.07f,0.04f,0.16f,0.12f,{50,52,58,255}); }
-  if(near&&!pil) FaceFeature(th,h,H,x,y);
+  bool own= near? EnvFace(x,y,k,h,th,H,pil,along,perp) : false;
+  if(near&&!pil&&!own) FaceFeature(th,h,H,x,y);
   Pop();
 }
 // pipes / cable trays along wall tops, continuous along straight runs
 static void WallTop(int x,int y,float H,int th){
+  if(MS.env==ENV_CRYO||MS.env==ENV_BIO||MS.env==ENV_REACTOR) return;
   bool rx= WallAt(x-1,y)||WallAt(x+1,y), rz= WallAt(x,y-1)||WallAt(x,y+1);
   float cx=x+0.5f, cz=y+0.5f;
   if(rx&&Hash(y*3+1,55)%3==0){ float o=(Hash(y,56)%3-1)*0.22f; PipeA(x,H+0.11f,cz+o,90,1.0f,0.06f,{100,104,114,255}); if(x%3==0) Box(cx,H+0.06f,cz+o,0.1f,0.08f,0.18f,{50,52,58,255}); }
@@ -355,16 +601,16 @@ static void DrawFloor(const Cell& c,int x,int y){
   Color fc=FloorCol(c,x,y);
   bool alongZ= WallAt(x-1,y)||WallAt(x+1,y)||((!WallAt(x,y-1)&&!WallAt(x,y+1))&&fh%2);
   if(t==T_GRATE){
-    Grating(x,y,alongZ,{70,74,84,255},{16,18,22,255});
+    Grating(x,y,alongZ,Mx({70,74,84,255},EL().trim,0.3f),{16,18,22,255});
     for(int i=0;i<2;i++){ float o=(i?0.22f:-0.2f); Color pcl= i?Color{130,96,60,255}:Color{80,86,96,255};
       if(alongZ) PipeA(cx+o,-0.13f,(float)y,0,1.0f,0.045f,pcl); else PipeA((float)x,-0.13f,cz+o,90,1.0f,0.045f,pcl); }
-    if(MS.env==ENV_REACTOR) Box(cx,-0.17f,cz,0.3f,0.01f,0.3f,{40,110,130,255},K_EMIT);
+    if(MS.env==ENV_REACTOR) Box(cx,-0.17f,cz,0.3f,0.01f,0.3f,{120,70,220,255},K_EMIT);
     for(int k=0;k<4;k++) if(WallAt(x+FDX[k],y+FDZ[k])){ float rx=cx+FDX[k]*0.44f, rz=cz+FDZ[k]*0.44f;
       Box(rx,0.04f,rz,FDX[k]?0.1f:1.0f,0.08f,FDZ[k]?0.1f:1.0f,{60,62,70,255}); if(near&&(x+y)%6==0) Box(rx-FDX[k]*0.04f,0.06f,rz-FDZ[k]*0.04f,0.06f,0.04f,0.06f,EL().lamp,K_EMIT); }
     return; }
   if(t==T_FLOOR&&c.rt==RT_ENGINE&&Hash(x/2+3,y/2+5)%3==0){
     Grating(x,y,alongZ,{58,56,58,255},{14,12,12,255});
-    float k=0.55f+0.25f*sinf(TT*2.5f+x*0.7f+y*0.4f); Color gc={(unsigned char)(230*k),(unsigned char)(100*k),(unsigned char)(26*k),255};
+    float k=0.55f+0.25f*sinf(TT*2.5f+x*0.7f+y*0.4f); Color g0= MS.env==ENV_FOUNDRY||MS.env==ENV_HULL? Color{230,100,26,255} : EL().stripe; Color gc=Dk(g0,k);
     if(alongZ) Box(cx,-0.16f,cz,0.08f,0.05f,1.0f,gc,K_EMIT); else Box(cx,-0.16f,cz,1.0f,0.05f,0.08f,gc,K_EMIT);
     return; }
   if(t==T_FLOOR&&(c.rt==RT_MESS||c.rt==RT_MEDBAY)){
@@ -394,6 +640,80 @@ static void DrawFloor(const Cell& c,int x,int y){
     case RT_HYDRO: Box(cx,0.004f,cz,0.97f,0.008f,0.03f,Dk(fc,0.6f)); if(fh%4==0) Box(x+0.3f+(fh>>5)%4*0.1f,0.008f,y+0.3f+(fh>>7)%4*0.1f,0.4f,0.01f,0.3f,{120,170,190,90},K_TRANS);
       if(fh%6==1){ Box(cx,0.006f,cz,0.3f,0.012f,0.3f,{24,28,26,255}); for(int i=0;i<3;i++) Box(cx-0.09f+i*0.09f,0.012f,cz,0.03f,0.012f,0.26f,{90,100,96,255}); } break;
     default: break; }
+}
+
+// ---- per-environment floor dressing (after the room-theme floor)
+static void Crack(float cx,float cz,uint32_t h,Color k,float y=0.02f){
+  Push(cx,y,cz,(float)(h%180)); float px=-0.35f, pz=0;
+  for(int i=0;i<6;i++){ float a=((int)(Hash(h,i)%60)-30.f); float L=0.14f; Push(px,0,pz,a); Box(0,0,L/2,0.022f,0.008f,L,k); Pop(); px+=sinf(a*DEG2RAD)*L+0.02f; pz+=cosf(a*DEG2RAD)*L-0.07f;
+    if(i==2){ Push(px,0,pz,a+70); Box(0,0,0.08f,0.018f,0.008f,0.16f,k); Pop(); } }
+  Pop();
+}
+static void EnvFloor(const Cell& c,int x,int y){
+  float cx=x+0.5f, cz=y+0.5f; uint32_t fh=Hash(x*9+2,y*5+1); bool near=Near(); bool plain=!c.deco&&!c.p;
+  switch(MS.env){
+  case ENV_HULL:
+    if(fh%4==0&&!c.deco){ Push(cx+((int)(fh%20)-10)/100.f,0.004f,cz+((int)((fh>>5)%20)-10)/100.f,(float)(fh%180)); Frust(0,0,0,0.36f,0.25f,0.35f,0.24f,0.008f,8,{24,26,42,255});
+      Color nc=NeonCol(fh>>9); Box(-0.1f,0.006f,0,0.05f,0.006f,0.36f,Dk(nc,0.5f),K_EMIT); Box(0.08f,0.006f,0.04f,0.03f,0.006f,0.24f,Dk(NeonCol((fh>>9)+1),0.4f),K_EMIT);
+      if(near){ float ph=fmodf(TT*0.7f+(fh%10)*0.1f,1.f); Frust(0.1f,0.008f,-0.06f,0.02f+ph*0.12f,0.02f+ph*0.12f,0.02f+ph*0.12f,0.02f+ph*0.12f,0.004f,8,{170,190,230,(unsigned char)(120*(1-ph))},K_TRANS); } Pop(); }
+    else if(fh%5==1&&near&&!c.deco){ for(int i=0;i<3;i++){ uint32_t q=Hash(fh,i); Push(x+0.2f+(q%60)/100.f,0.006f,y+0.2f+((q>>8)%60)/100.f,(float)(q%180)); Box(0,0,0,0.1f,0.006f,0.13f,i%2?Color{200,190,170,255}:Color{200,80,120,255}); Pop(); } }
+    if(StallAt(x,y)&&near) StallClutter(cx,cz,WallSide(x,y),fh);
+    break;
+  case ENV_CRYO:
+    if(c.rt==RT_HALL||c.rt==RT_BRIDGE||c.rt==RT_QUARTERS||c.rt==RT_MESS){ Box(cx,0.004f,(float)y+0.015f,1.0f,0.008f,0.022f,GOLDT); Box((float)x+0.015f,0.004f,cz,0.022f,0.008f,1.0f,GOLDT); }
+    if(fh%5==0&&plain){ Push(cx,0.006f,cz,45); Box(0,0,0,0.42f,0.01f,0.42f,GOLDT); Box(0,0.004f,0,0.36f,0.01f,0.36f,JADE); Box(0,0.008f,0,0.12f,0.01f,0.12f,GOLDT); Pop(); }
+    else if(fh%3==1&&near){ for(int i=0;i<2;i++){ Push(x+0.3f+i*0.35f,0.005f,cz,(float)(fh%60)+30+i*25); Box(0,0,0,0.012f,0.006f,0.6f,{170,172,170,255}); Pop(); } }
+    break;
+  case ENV_BIO:
+    if(fh%4==0){ float yaw=(float)(fh%180); for(int r=0;r<1+(int)(fh>>8)%2;r++){ Push(cx,0.025f,cz,yaw+r*70); float px=-0.15f+r*0.2f, pz=-0.52f, a=0;
+        for(int s=0;s<5;s++){ a+=((int)(Hash(fh+r,s)%40)-20.f); float L=0.24f; float rr=0.05f-s*0.005f; PipeA(px,0,pz,a,L+0.02f,rr,{82,60,40,255},K_SOLID,5); Sph(px,0,pz,rr*1.05f,2,5,{82,60,40,255}); px+=sinf(a*DEG2RAD)*L; pz+=cosf(a*DEG2RAD)*L; } Pop(); } }
+    if(fh%3==1&&near){ for(int i=0;i<3;i++){ uint32_t q=Hash(fh,i+3); Push(x+0.2f+(q%60)/100.f,0.006f,y+0.2f+((q>>8)%60)/100.f,(float)(q%90)); Frust(0,0,0,0.14f,0.1f,0.13f,0.09f,0.01f,6,i%2?Color{52,98,44,255}:Color{64,116,52,255}); Pop(); } }
+    if(fh%5==2&&near) Crack(cx,cz,fh,{22,24,20,255});
+    if(FungusAt(x,y)) Fungus(cx,0,cz,fh);
+    if(fh%3==2&&!c.p){ for(int i=0;i<4;i++){ Push(x+0.3f+(i%2)*0.4f,0,y+0.3f+(i/2)*0.4f,i*80.f+fh%50); Rot(45,1,0,0); Frust(0,0,0,0.008f,0.008f,0.05f,0.012f,0.24f,4,i%2?Color{70,150,60,255}:Color{50,120,48,255}); Pop(); } }
+    break;
+  case ENV_FOUNDRY:
+    if(fh%4==0&&!c.deco){ Push(cx+((int)(fh%16)-8)/100.f,0.008f,cz,(float)(fh%20)-10); Color pc= (fh>>4)%2? Color{120,70,40,255}:Color{88,88,86,255}; Box(0,0,0,0.48f,0.016f,0.4f,pc);
+      if(near) for(int b=0;b<4;b++) Box(b%2?0.2f:-0.2f,0.01f,b<2?0.16f:-0.16f,0.03f,0.012f,0.03f,Dk(pc,0.6f)); Pop(); }
+    else if(fh%7==1&&!c.deco){ Push(cx,0.006f,cz,(float)(fh%90)); Frust(0,0,0,0.3f,0.22f,0.29f,0.21f,0.008f,7,{24,18,14,255}); Pop(); }
+    if(FireBarrelAt(x,y)){ int k=WallSide(x,y); FireBarrel(cx+FDX[k]*0.18f,cz+FDZ[k]*0.18f,fh); }
+    break;
+  case ENV_SCRAP:
+    if(fh%2==0&&near) Crack(cx,cz,fh,{70,66,54,255});
+    if(fh%3==1&&!c.deco){ for(int i=0;i<3;i++){ uint32_t q=Hash(fh,i+11); Push(x+0.25f+(q%50)/100.f,0.006f,y+0.25f+((q>>7)%50)/100.f,(float)(q%180)); float r=0.1f+((q>>12)%10)/100.f; Frust(0,0,0,r*1.4f,r,r*1.35f,r*0.95f,0.01f,7,i%2?Color{212,208,192,255}:Color{196,192,174,255}); Pop(); } }
+    if(WardFloorAt(x,y)){ float p=0.6f+0.4f*sinf(TT*2.2f+fh%20); Color yl=Dk({255,226,70,255},p);
+      ScriptRing(cx,0.012f,cz,0.36f,TT*12,0,fh,yl,16); ScriptRing(cx,0.012f,cz,0.22f,-TT*20,0,fh+5,yl,10); Push(cx,0.014f,cz,(float)(fh%90)); Glyphs(0,0,0,0.14f,0.14f,fh,yl,K_EMIT); Pop();
+      Frust(cx,0,cz,0.36f,0.36f,0.36f,0.36f,0.6f,10,{255,230,90,(unsigned char)(18+14*p)},K_TRANS); }
+    break;
+  case ENV_REACTOR: {
+    float p=0.5f+0.5f*sinf(TT*2.0f-(x+y)*0.45f); Color vc=Dk(EL().stripe,0.35f+0.6f*p);
+    if(x%4==0) Box((float)x+0.02f,0.005f,cz,0.04f,0.01f,1.0f,vc,K_EMIT);
+    if(y%4==0) Box(cx,0.005f,(float)y+0.02f,1.0f,0.01f,0.04f,vc,K_EMIT);
+    if(RingFloorAt(x,y)){ ScriptRing(cx,0.012f,cz,0.34f,TT*15,0,fh,{110,60,220,255},16); Cyl(cx,0,cz,0.12f,0.12f,0.02f,8,Dk({100,120,240,255},0.6f+0.4f*p),K_EMIT);
+      if(fh%2==0){ float fy=1.3f+sinf(TT*1.2f+fh)*0.08f; ScriptRing(cx,fy,cz,0.32f,-TT*45,0,fh+3,{130,70,235,255},14); ScriptRing(cx,fy,cz,0.22f,TT*70,0,fh+9,{70,110,235,255},10);
+        Frust(cx,0,cz,0.12f,0.12f,0.02f,0.02f,1.3f,8,{150,120,255,40},K_TRANS); } }
+    break; }
+  }
+}
+// ---- Overgrowth time pockets: a shimmering dome over the tile, cold blue (slow) or flickering gold (fast)
+static void RingXZ(float cx,float y,float cz,float r,int n,float th,Color c,int k){
+  for(int i=0;i<n;i++){ float a=i*2*PI/n; Push(cx+cosf(a)*r,y,cz+sinf(a)*r,-a*RAD2DEG); Box(0,0,0,0.02f,th,2*PI*r/n*1.02f,c,k); Pop(); }
+}
+static void TimePocket(int x,int y,int tz){
+  float cx=x+0.5f, cz=y+0.5f; bool slow= tz==1; float ph=Hf(x,y)*6.28f;
+  Color base= slow? Color{120,180,255,255} : Color{255,196,70,255};
+  float fl= slow? 0.5f+0.5f*sinf(TT*0.7f+ph) : 0.5f+0.5f*sinf(TT*19+ph)*sinf(TT*7.3f+ph*2);
+  if(PASS==K_TRANS){
+    Color d=base; d.a=(unsigned char)(40+30*fl); Push(cx,0,cz,0,1,1.45f,1); Sph(0,0,0,0.47f,4,9,d,K_TRANS); Pop();
+    Color col=Mx(base,WHITE,0.3f); col.a=(unsigned char)(22+20*fl); Cyl(cx,0,cz,0.16f,0.26f,1.1f,8,col,K_TRANS);
+    for(int i=0;i<3;i++){ float u=fmodf(TT*(slow?0.16f:1.6f)+i/3.f+ph,1.f); Color rc=Mx(base,WHITE,0.45f); rc.a=(unsigned char)(150*(1-u));
+      float yy= slow? 0.03f+u*0.55f : 0.03f+u*0.6f; float rr=0.46f*sqrtf(std::max(0.f,1.f-(yy/0.68f)*(yy/0.68f)))*(slow?1.f:0.95f);
+      RingXZ(cx,yy,cz,std::max(0.05f,rr),12,0.018f,rc,K_TRANS); } }
+  if(PASS==K_EMIT){
+    Color rc=Dk(base,0.45f+0.3f*fl); RingXZ(cx,0.01f,cz,0.45f,16,0.008f,rc,K_EMIT);
+    for(int i=0;i<5;i++){ uint32_t q=Hash(x*7+i,y*3+i); float a= slow? (q%628)/100.f+TT*0.15f : (q%628)/100.f+TT*(4+i); float r=0.12f+(q>>10)%25/100.f;
+      float yy= slow? 0.2f+((q>>4)%40)/100.f+sinf(TT*0.4f+i)*0.03f : 0.1f+fmodf(((q>>4)%60)/100.f+TT*1.5f,0.6f);
+      float s= slow? 0.03f : 0.022f; Box(cx+cosf(a)*r,yy,cz+sinf(a)*r,s,s,s,Mx(base,WHITE,0.5f),K_EMIT); } }
 }
 
 // ---- floor decoration (non-blocking)
@@ -595,22 +915,24 @@ static void DrawPropBody(const Cell& c,int x,int y,float cx,float cz,bool near,u
   }
 }
 
+static Color WaterCol(){ static const Color W[ENV_COUNT]={{40,40,80,190},{120,200,180,170},{70,120,96,180},{70,48,34,200},{160,156,90,180},{110,80,230,160}}; return W[EnvIx()]; }
 static void DrawTile(int x,int y){
   flatK=0;
   const Cell& c=At(x,y); float cx=x+0.5f, cz=y+0.5f; int t=c.t;
   bool cut=Cut(cx,cz); bool near=Near();
   if(t!=T_WALL&&t!=T_SPACE){
-    if(t==T_WATER){ Box(cx,-0.16f,cz,0.98f,0.1f,0.98f,{34,40,48,255}); float w=sinf(TT*2+x*0.7f+y)*0.006f; Box(cx,-0.045f+w,cz,0.98f,0.004f,0.98f,MS.env==ENV_CRYO?Color{150,210,240,190}:MS.env==ENV_BIO?Color{90,140,50,180}:Color{50,110,150,170},K_TRANS); }
+    if(t==T_WATER){ Box(cx,-0.16f,cz,0.98f,0.1f,0.98f,{34,40,48,255}); float w=sinf(TT*2+x*0.7f+y)*0.006f; Box(cx,-0.045f+w,cz,0.98f,0.004f,0.98f,WaterCol(),K_TRANS);
+      if(MS.env==ENV_REACTOR) Box(cx,-0.105f,cz,0.6f,0.01f,0.6f,Dk({150,100,255,255},0.6f+0.3f*sinf(TT*2+x+y)),K_EMIT);
+      if(MS.env==ENV_HULL&&Hash(x,y)%3==0) Box(cx,-0.105f,cz,0.06f,0.01f,0.6f,Dk(NeonCol(Hash(y,x)),0.5f),K_EMIT); }
     else { DrawFloor(c,x,y);
       uint32_t fh=Hash(x*9+2,y*5+1);
-      if(MS.env==ENV_FOUNDRY&&fh%9==0){ Push(cx,0.012f,cz,(float)(fh%180)); Box(0,0,0,0.7f,0.012f,0.04f,{255,(unsigned char)(120+(int)(40*sinf(TT*3+x))),30,255},K_EMIT); Pop(); }
-      if(MS.env==ENV_CRYO&&fh%4==0) Box(x+0.3f+(fh%5)*0.08f,0.012f,y+0.3f+((fh>>3)%5)*0.08f,0.35f,0.012f,0.3f,{220,240,255,255});
-      if(MS.env==ENV_BIO&&fh%11==0){ for(int i=0;i<3;i++) Frust(x+0.25f+i*0.22f,0,y+0.3f+(i%2)*0.3f,0.03f,0.03f,0,0,0.12f+i*0.05f,4,{90,160,60,255}); } }
+      if(t==T_FLOOR) EnvFloor(c,x,y); (void)fh; }
     if(c.t==T_FLOOR&&c.var>=94&&!c.deco){ for(int i=0;i<5;i++) Box(x+0.1f+i*0.2f,0.012f,z_hack(y),0.08f,0.012f,0.25f,i%2?Color{200,170,50,255}:Color{30,30,30,255}); }
     if(t==T_EXTRACT){ Box(cx,0.01f,cz,0.7f,0.02f,0.7f,{60,220,120,255},K_EMIT); Push(cx,0.25f+sinf(TT*2)*0.05f,cz,TT*60); Box(0,0,0,0.5f,0.02f,0.04f,{90,255,150,255},K_EMIT); Box(0,0,0,0.04f,0.02f,0.5f,{90,255,150,255},K_EMIT); Pop();
       for(int i=0;i<4;i++){ Push(cx,0,cz,i*90.f); Box(0,0.02f,0.42f,0.5f,0.04f,0.08f,{30,30,30,255}); for(int s=0;s<3;s++) Box(-0.16f+s*0.16f,0.042f,0.42f,0.08f,0.005f,0.08f,{220,180,40,255}); Pop(); } }
     if(t==T_RUBBLE){ for(int i=0;i<4;i++) Box(x+0.2f+Hf(x+i,y)*0.6f,0.06f,y+0.2f+Hf(x,y+i)*0.6f,0.12f+Hf(i,x)*0.1f,0.1f,0.14f,{80,76,70,255}); }
     if(t!=T_WATER&&c.deco&&(near||c.deco==DC_RUG||c.deco==DC_HAZARD||c.deco==DC_LIGHTSTRIP)) DrawDeco(c,x,y);
+    if(c.tz&&t!=T_WATER) TimePocket(x,y,c.tz);
   }
   // decals sit clearly above the floor top (y=0): vertex snapping makes near-coplanar faces z-fight
   if(c.decal==1||c.decal==4){ Color dc= c.decal==1? Color{100,14,12,255}:Color{70,110,30,255}; for(int k=0;k<5;k++) Box(x+0.2f+Hf(x*3+k,y)*0.6f,0.018f,y+0.2f+Hf(x,y*3+k)*0.6f,0.08f+Hf(k,x)*0.12f,0.012f,0.08f+Hf(y,k)*0.12f,dc); }
@@ -620,8 +942,9 @@ static void DrawTile(int x,int y){
   switch(t){
     case T_WALL: { const EnvLook& E=EL(); Color wc= (Hf(x,y)<0.5f)? E.wall:E.wall2;
       if(cut){ Box(cx,H/2,cz,1.0f,H,1.0f,Dk(wc,0.5f)); Box(cx,H+0.01f,cz,0.98f,0.02f,0.98f,{26,28,34,255}); Box(cx,H+0.02f,cz-0.47f,1.0f,0.02f,0.06f,{150,120,50,255}); break; }
-      Box(cx,H/2,cz,1.0f,H,1.0f,wc); Box(cx,H+0.03f,cz,1.0f,0.06f,1.0f,E.trim);
-      Box(cx,H+0.065f,cz,0.7f,0.012f,0.7f,Dk(E.trim,0.75f));
+      Box(cx,H/2,cz,1.0f,H,1.0f,wc); Box(cx,H+0.03f,cz,1.0f,0.06f,1.0f,MS.env==ENV_CRYO?MARBLE:E.trim);
+      if(MS.env==ENV_CRYO){ for(int i=0;i<2;i++){ Box(cx,H+0.066f,cz-0.34f+i*0.68f,0.7f,0.012f,0.025f,GOLDT); Box(cx-0.34f+i*0.68f,H+0.066f,cz,0.025f,0.012f,0.7f,GOLDT); } }
+      else Box(cx,H+0.065f,cz,0.7f,0.012f,0.7f,Dk(E.trim,0.75f));
       EnvWall(x,y,cx,cz,H);
       for(int k=0;k<4;k++){ int nx=x+FDX[k], ny=y+FDZ[k]; if(!InB(nx,ny)) continue; const Cell& n=At(nx,ny);
         if(!n.seen||WallLike(n.t)||n.t==T_SPACE||IsDoorT(n.t)) continue;
@@ -642,14 +965,14 @@ static void DrawTile(int x,int y){
     case T_DOOR: case T_DOOR_OPEN: case T_DOOR_LOCKED: {
       bool alongX = (InB(x-1,y)&&WallLike(At(x-1,y).t))||(InB(x+1,y)&&WallLike(At(x+1,y).t));
       float& a=DOORA[Idx(x,y)]; float tgt= t==T_DOOR_OPEN?1.f:0.f; a+=(tgt-a)*std::min(1.f,GetFrameTime()*8);
-      float dh= cut?0.22f:1.2f; Color dc= t==T_DOOR_LOCKED? Color{120,70,60,255}:Color{96,100,112,255};
+      float dh= cut?0.22f:1.2f; Color dc= Mx(t==T_DOOR_LOCKED? Color{120,70,60,255}:Color{96,100,112,255},EL().wall,0.4f);
       Push(cx,0,cz,alongX?0:90);   // local x runs along the wall, z through the doorway
       for(int s=-1;s<=1;s+=2){ float off=s*(0.25f+a*0.42f); float w=0.5f-a*0.3f; if(w<0.06f) continue;
         Box(off,dh/2,0,w,dh,0.16f,dc);
         if(!cut&&near){ Box(off,0.55f,0.085f,w,0.1f,0.01f,{220,180,40,255}); Box(off,0.55f,-0.085f,w,0.1f,0.01f,{220,180,40,255});
           Box(off-s*w*0.25f,0.85f,0,w*0.3f,0.18f,0.17f,Dk(dc,0.6f)); Box(off,0.25f,0,w*0.8f,0.08f,0.17f,Dk(dc,0.8f)); } }
       if(!cut){ Color lc= t==T_DOOR_LOCKED?Color{255,60,40,255}: t==T_DOOR?Color{80,255,120,255}:Color{60,120,80,255};
-        Color fc={70,74,84,255};
+        Color fc= MS.env==ENV_CRYO? GOLDT : Mx({70,74,84,255},EL().trim,0.35f);
         Box(0,1.3f,0,1.0f,0.08f,0.3f,fc);
         for(int s=-1;s<=1;s+=2){ Box(s*0.47f,0.65f,0,0.08f,1.3f,0.38f,fc); Box(s*0.47f,0.65f,0,0.1f,1.0f,0.4f,Dk(fc,0.75f)); Box(0,1.26f,s*0.17f,0.3f,0.06f,0.04f,lc,K_EMIT);
           if(near){ Box(s*0.47f,0.85f,s*0.205f,0.06f,0.1f,0.01f,lc,K_EMIT); for(int i=0;i<3;i++) Box(s*0.47f,0.2f+i*0.08f,0.2f,0.1f,0.04f,0.01f,i%2?Color{30,30,30,255}:Color{220,180,40,255}); } }
@@ -674,18 +997,26 @@ static void DrawHazards(int x,int y){
 // ---------------------------------------------------------------- environment particles
 static float WrapF(float v,float lo,float size){ return lo+fmodf(fmodf(v-lo,size)+size,size); }
 static void EnvParticles(int px,int py,float R){
-  int env=MS.env; int N= env==ENV_HULL?50: env==ENV_SCRAP?60: 140; const float S=26;
+  int env=MS.env; int N= env==ENV_HULL?150: env==ENV_CRYO?50: env==ENV_SCRAP?120: 140; const float S=26;
   for(int i=0;i<N;i++){ uint32_t h=Hash(i*31+env*977,i*7+11); float h1=(h%1000)/1000.f, h2=((h>>10)%1000)/1000.f, h3=((h>>20)%1000)/1000.f;
-    float x,y,z; Color c; float sz=0.035f; int kind=K_EMIT;
+    float x,y,z; Color c; float sz=0.035f, sy=-1; int kind=K_EMIT;
     switch(env){
-      case ENV_CRYO: x=WrapF(h1*S+sinf(TT*0.7f+i)*0.3f+TT*0.25f,camTgt.x-S/2,S); z=WrapF(h2*S+TT*0.1f,camTgt.z-S/2,S); y=2.6f-fmodf(h3*2.6f+TT*(0.35f+h3*0.2f),2.6f); c={230,240,255,220}; sz=0.04f; kind=K_TRANS; break;
-      case ENV_BIO: x=WrapF(h1*S+sinf(TT*0.4f+i)*0.4f,camTgt.x-S/2,S); z=WrapF(h2*S+cosf(TT*0.3f+i)*0.4f,camTgt.z-S/2,S); y=0.3f+h3*1.6f+sinf(TT*0.8f+i)*0.15f; c={160,255,80,255}; sz=0.03f; break;
+      case ENV_HULL: // rain dripping down from the tiers above
+        x=WrapF(h1*S+TT*0.3f,camTgt.x-S/2,S); z=WrapF(h2*S,camTgt.z-S/2,S); y=2.8f-fmodf(h3*2.8f+TT*(4.5f+h3*1.5f),2.8f); c={160,180,235,(unsigned char)(70+h%60)}; sz=0.012f; sy=0.22f; kind=K_TRANS; break;
+      case ENV_CRYO: // a few slow motes of cold light
+        x=WrapF(h1*S+sinf(TT*0.2f+i)*0.3f,camTgt.x-S/2,S); z=WrapF(h2*S+cosf(TT*0.15f+i)*0.3f,camTgt.z-S/2,S); y=0.4f+fmodf(h3*2.f+TT*0.08f,2.f); c={220,240,255,255}; sz=0.022f; break;
+      case ENV_BIO: // floating violet and green motes
+        x=WrapF(h1*S+sinf(TT*0.4f+i)*0.4f,camTgt.x-S/2,S); z=WrapF(h2*S+cosf(TT*0.3f+i)*0.4f,camTgt.z-S/2,S); y=0.3f+h3*1.6f+sinf(TT*0.8f+i)*0.15f; c= i%3? Color{190,120,255,255} : Color{130,255,150,255}; sz=0.028f+((h>>5)%3)*0.008f; break;
       case ENV_FOUNDRY: x=WrapF(h1*S+sinf(TT*2+i)*0.15f,camTgt.x-S/2,S); z=WrapF(h2*S,camTgt.z-S/2,S); y=fmodf(h3*2.4f+TT*(0.4f+h3*0.4f),2.4f); c={255,(unsigned char)(120+h%80),40,255}; sz=0.03f; break;
-      case ENV_REACTOR: x=WrapF(h1*S,camTgt.x-S/2,S); z=WrapF(h2*S,camTgt.z-S/2,S); y=fmodf(h3*1.8f+TT*0.5f,1.8f); c={200,200,210,(unsigned char)(90*(1-y/1.8f))}; sz=0.12f+y*0.12f; kind=K_TRANS; break;
+      case ENV_REACTOR: { // essence sparks spiralling up out of the well
+        float a=h1*6.28f+TT*(0.6f+h3*0.6f); float r=0.6f+h2*10.f; x=WrapF(camTgt.x+cosf(a)*r,camTgt.x-S/2,S); z=WrapF(camTgt.z+sinf(a)*r,camTgt.z-S/2,S); y=fmodf(h3*2.2f+TT*(0.35f+h2*0.3f),2.2f);
+        c= i%2? Color{170,110,255,255} : Color{110,160,255,255}; sz=0.03f*(1-y/2.6f)+0.01f; break; }
+      case ENV_SCRAP: // ash drifting down
+        x=WrapF(h1*S+sinf(TT*0.3f+i)*0.6f+TT*0.2f,camTgt.x-S/2,S); z=WrapF(h2*S+cosf(TT*0.25f+i)*0.5f,camTgt.z-S/2,S); y=2.4f-fmodf(h3*2.4f+TT*(0.15f+h3*0.1f),2.4f); c={236,232,216,190}; sz=0.03f; kind=K_TRANS; break;
       default: x=WrapF(h1*S+sinf(TT*0.2f+i)*0.5f,camTgt.x-S/2,S); z=WrapF(h2*S+cosf(TT*0.17f+i)*0.5f,camTgt.z-S/2,S); y=0.3f+h3*1.4f; c={200,190,170,140}; sz=0.025f; kind=K_TRANS; break;
     }
     if(kind!=PASS) continue; int tx=(int)floorf(x), tz=(int)floorf(z); if(!InB(tx,tz)) continue; const Cell& cl=At(tx,tz); if(!cl.seen||Opaque(tx,tz)) continue;
-    curVis= cl.vis?1.f:0.3f; Box(x,y,z,sz,sz,sz,c,kind);
+    curVis= cl.vis?1.f:0.3f; Box(x,y,z,sz,sy>0?sy:sz,sz,c,kind);
   }
   curVis=1; (void)px; (void)py; (void)R;
 }
@@ -727,6 +1058,27 @@ void R3D_RotateMove(int& dx,int& dy){
   for(int i=0;i<q;i++){ int t=dx; dx=dy; dy=-t; }
 }
 
+// environment light sources near the camera: neon signs, barrel fires, fungus, wards, script rings, time pockets
+static void EnvLights(int x0,int x1,int y0,int y1){
+  struct Cand{ float d; LightC l; }; vector<Cand> cs;
+  auto add=[&](float x,float y,float z,Vector3 c,float r){ float d=(x-camTgt.x)*(x-camTgt.x)+(z-camTgt.z)*(z-camTgt.z); cs.push_back({d,{{x,y,z},c,r}}); };
+  for(int y=y0;y<=y1;y++) for(int x=x0;x<=x1;x++){ const Cell& c=At(x,y); if(!c.seen) continue;
+    if(c.tz&&c.t!=T_WATER&&(x+y)%2==0){ float f= c.tz==1? 0.8f+0.2f*sinf(TT*0.7f+x) : 0.7f+0.3f*sinf(TT*19+y); if(c.tz==1) add(x+0.5f,0.5f,y+0.5f,{0.25f*f,0.45f*f,0.9f*f},2.2f); else add(x+0.5f,0.5f,y+0.5f,{0.9f*f,0.62f*f,0.18f*f},2.2f); }
+    switch(MS.env){
+      case ENV_HULL:
+        if(c.t==T_WALL) for(int k=0;k<4;k++){ int nx=x+FDX[k], ny=y+FDZ[k]; if(!InB(nx,ny)||WallLike(At(nx,ny).t)||At(nx,ny).t==T_SPACE||IsDoorT(At(nx,ny).t)) continue;
+          uint32_t h=FaceHash(x,y,k); if(!NeonFace(h)) continue; Color nc=NeonCol(h>>3); float on=NeonOn(h);
+          add(x+0.5f+FDX[k]*0.9f,0.9f,y+0.5f+FDZ[k]*0.9f,{nc.r/255.f*0.8f*on,nc.g/255.f*0.8f*on,nc.b/255.f*0.8f*on},2.6f); }
+        if(StallAt(x,y)) add(x+0.5f,0.8f,y+0.5f,{0.9f,0.3f,0.15f},1.8f);
+        break;
+      case ENV_FOUNDRY: if(FireBarrelAt(x,y)){ float f=0.8f+0.2f*sinf(TT*13+x*3); add(x+0.5f,0.9f,y+0.5f,{1.4f*f,0.6f*f,0.16f*f},3.4f); } break;
+      case ENV_BIO: if(FungusAt(x,y)&&(x+y)%2==0){ uint32_t fh=Hash(x*9+2,y*5+1); if(fh%3) add(x+0.5f,0.3f,y+0.5f,{0.5f,0.25f,0.8f},2.2f); else add(x+0.5f,0.3f,y+0.5f,{0.25f,0.7f,0.4f},2.2f); } break;
+      case ENV_SCRAP: if(WardFloorAt(x,y)) add(x+0.5f,0.5f,y+0.5f,{0.8f,0.7f,0.2f},2.6f); break;
+      case ENV_REACTOR: if(RingFloorAt(x,y)) add(x+0.5f,1.2f,y+0.5f,{0.55f,0.35f,1.1f},3.f); break;
+    } }
+  std::sort(cs.begin(),cs.end(),[](const Cand& a,const Cand& b){ return a.d<b.d; });
+  for(auto& c:cs){ if(LIGHTS.size()>=15) break; LIGHTS.push_back(c.l); }
+}
 void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,const vector<bool>& pathOk,bool tgtOn,int tgtRange,bool showHover){
   if(!ready) R3D_Init();
   float dt=fixedDt>0?fixedDt:GetFrameTime(); TT+=dt;
@@ -751,7 +1103,8 @@ void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,c
     else if(c.p==PR_MACHINE&&c.ps!=3&&c.vis&&LIGHTS.size()<12) AddLight({x+0.5f,0.9f,y+0.5f},{0.6f,0.3f,0.08f},2.0f);
     else if(c.p==PR_CONSOLE&&c.ps!=3&&c.vis&&LIGHTS.size()<12){ Color ac=Accent(ThemeOf(x,y)==RT_HALL?RT_LAB:ThemeOf(x,y)); AddLight({x+0.5f,1.0f,y+0.5f},{ac.r/255.f*0.4f,ac.g/255.f*0.4f,ac.b/255.f*0.4f},1.8f); } }
   for(auto& b:BLASTS) if(LIGHTS.size()<16){ float k=1-b.t/b.max; AddLight({b.x,0.8f,b.y},{b.c.r/255.f*2.5f*k,b.c.g/255.f*2.5f*k,b.c.b/255.f*2.5f*k},b.r*2.2f+1); }
-  if(MS.env==ENV_REACTOR&&LIGHTS.size()<16){ float k=0.5f+0.5f*sinf(TT*3.5f); AddLight({camTgt.x+3,1.6f,camTgt.z-2},{0.9f*k,0.1f*k,0.08f*k},7.f); }
+  if(MS.env==ENV_REACTOR&&LIGHTS.size()<16){ float k=0.5f+0.5f*sinf(TT*3.5f); AddLight({camTgt.x+3,1.6f,camTgt.z-2},{0.55f*k,0.22f*k,1.0f*k},7.f); }
+  EnvLights(x0,x1,y0,y1);
   for(auto& t:TRACERS) if(t.life>0.05f&&LIGHTS.size()<16) AddLight({t.x1/16,0.7f,t.y1/16},{1.6f,1.2f,0.6f},3.f);
   // render
   BeginTextureMode(RT);

@@ -13,7 +13,7 @@
 
 int gs=GS_MENU;
 vector<Node> NODES;
-const char* NODE_NAME[]={"Home Drift","Derelict","Station","Outpost","Murmur Hive","Trader","Distress Beacon","Lattice Gate"};
+const char* NODE_NAME[]={"Grey Mare","Ruin","Spire Block","Talon Outpost","Bloom Lab","Gwantso Trader","Distress Call","Ward Gate"};
 
 enum OV{OV_NONE,OV_INV,OV_LOOT,OV_SHOP,OV_LEVEL,OV_CTX,OV_TERM,OV_PAUSE,OV_HELP,OV_TALK};
 static int ov=OV_NONE;
@@ -27,7 +27,7 @@ static vector<Inst> SHOP; static bool traderMode=false;
 static string shipMsg; static float shipMsgT=0;
 static void OpenTalk(int npc,uint32_t seed=0,int unit=-1);
 static const char* NPC_NAME[NPC_COUNT]={"Ysolde Vane","Rivet","Doc Halloran","Squeak","Brannoc","Mother Dunna","Survivor"};
-static const char* NPC_ROLE[NPC_COUNT]={"Pilot, Vel'Sari","Engineer, Chassis","Surgeon, Driftborn","Stowaway, Skrit","Quartermaster, Gorvak","Trader, Kharn","Hiding in the dark"};
+static const char* NPC_ROLE[NPC_COUNT]={"Pilot, Akma","Engineer, Castrani","Surgeon, Spireborn","Stowaway, Paleborn","Quartermaster, Legionary","Trader, Gwantso","Hiding in the dark"};
 static const Color NPC_COL[NPC_COUNT]={{120,200,255,255},{255,190,80,255},{120,230,160,255},{220,170,120,255},{200,210,120,255},{230,150,230,255},{214,120,40,255}};
 static string deathCause;
 static int evId=0; static string evResult; static bool evDone=false;
@@ -57,8 +57,8 @@ static bool SaveExists(){ std::ifstream f(SavePath()); return f.good(); }
 // ================================================================ sector
 void GenSector(){
   NODES.clear(); rng.seed(pc.seed+pc.sector*7919);
-  static const char* A[]={"Kessler","Ossuary","Vanta","Morrow","Halcyon","Grief","Tannhauser","Saint Ilse","Bitter","Corvid","Lantern","Ashfall","Widow","Merrow","Cinder","Hollow","Pale","Nadir","Orison","Rust"};
-  static const char* B[]={"Drift","Station","Reach","Spire","Hulk","Anchorage","Deep","Relay","Yard","Point","Cradle","Wake","Hold","Shoal","Verge","Crossing"};
+  static const char* A[]={"Jade","Ossuary","Lantern","Vesper","Aurelian","Grief","Tiber","Saint Ilse","Bitter","Corvid","Neon","Ashfall","Widow","Lotus","Cinder","Hollow","Pale","Nadir","Orison","Rust"};
+  static const char* B[]={"Block","Tier","Arcade","Spire","Hulk","Market","Deep","Relay","Yard","Forum","Cradle","Wake","Hold","Shrine","Verge","Crossing"};
   int idx=0;
   for(int col=0;col<7;col++){
     int n = (col==0||col==6)?1:rng.range(2,3);
@@ -74,10 +74,10 @@ void GenSector(){
         case N_STATION: nd.faction=rng.chance(60)?F_MACHINE:F_REAVER; break;
         case N_OUTPOST: nd.faction=F_REAVER; break;
         case N_HIVE: nd.faction=F_MURMUR; break;
-        case N_GATE: nd.faction= pc.sector==1?F_REAVER: pc.sector==2?F_MACHINE:F_MURMUR; break;
+        case N_GATE: nd.faction= pc.sector==1?F_REAVER: pc.sector==2?F_MURMUR:F_MACHINE; break; // Dragonhead, Mother of Thorns, the Keonagma
         default: nd.faction=rng.range(0,2);
       }
-      nd.name = nd.type==N_GATE? string("Lattice Gate ")+(pc.sector==1?"Aleph":pc.sector==2?"Beth":"Gimel") : nd.type==N_START? "Grey Mare's berth" : string(A[rng.range(0,19)])+" "+B[rng.range(0,15)];
+      nd.name = nd.type==N_GATE? string("Ward Gate ")+(pc.sector==1?"Prima":pc.sector==2?"Secunda":"Tertia") : nd.type==N_START? "Grey Mare's berth" : string(A[rng.range(0,19)])+" "+B[rng.range(0,15)];
       NODES.push_back(nd);
     }
   }
@@ -110,6 +110,7 @@ static void SaveGame(){
   f<<"T "; for(int i=0;i<NPC_COUNT;i++) f<<pc.talk[i]<<" "<<pc.talkSec[i]<<" "; f<<"\n";
   f<<"C "; for(int e=EQ_BASE;e<EQ_COUNT;e++) WriteInst(f,pc.eq[e]); f<<"\n";
   f<<"K "<<pc.tp<<" "<<pc.sp<<" "; for(int i=0;i<CT_N;i++) f<<pc.tr[i]<<" "; for(int i=0;i<ST_N;i++) f<<pc.sr[i]<<" "; f<<"\n";
+  f<<"B "<<pc.bloom<<"\n";
 }
 static bool LoadGame(){
   std::ifstream f(SavePath()); if(!f) return false; string hdr; std::getline(f,hdr); if(hdr!="VOIDHAUL1") return false;
@@ -127,6 +128,7 @@ static bool LoadGame(){
     else { pc.tp=std::max(0,pc.lvl-1); pc.sp=std::max(0,(pc.lvl-1)/2); } // saves from before talent trees: refund levels as points
     for(int i=0;i<CT_N;i++) pc.tr[i]=std::max(0,std::min(pc.tr[i],CTREE[std::max(0,std::min(4,pc.cls))][i].maxr));
     for(int i=0;i<ST_N;i++) pc.sr[i]=std::max(0,std::min(pc.sr[i],STREE[std::max(0,std::min(4,pc.cls))][pc.sub&1][i].maxr)); }
+  { string tag; if(f>>tag&&tag=="B") f>>pc.bloom; pc.bloom=std::max(0,std::min(99,pc.bloom)); }
   if(pc.race<0||pc.race>=(int)RACES.size()||pc.cls<0||pc.cls>=(int)CLASSES.size()) return false;
   Recalc(); return true;
 }
@@ -140,9 +142,9 @@ static void NewRun(){
     else if(d.kind==IK_ARMOR) pc.eq[EQ_ARMOR]=MakeInst(id); else if(d.kind==IK_HELM) pc.eq[EQ_HELM]=MakeInst(id);
     else PackAdd(MakeInst(id,k.second)); }
   PackAdd(MakeInst(FindItem("Ammo Pack (S)"),2));
-  if(RACES[pc.race].name=="Skrit") PackAdd(MakeInst(FindItem("Salvaged Lockpick Set"),2));
+  if(RACES[pc.race].name=="Paleborn") PackAdd(MakeInst(FindItem("Salvaged Lockpick Set"),2));
   Recalc(); pc.hp=pc.maxhp; GenSector(); SaveGame();
-  gs=GS_SHIP; ov=OV_NONE; Msg("Welcome aboard the Grey Mare, Captain "+pc.name+".");
+  gs=GS_SHIP; ov=OV_NONE; Msg("Welcome aboard the Grey Mare, Captain "+pc.name+". Mind the Bloom.");
 }
 static void RollShop(){
   SHOP.clear(); Rng save=rng; rng.seed(pc.shopSeed*31+pc.sector);
@@ -164,7 +166,7 @@ static void Deploy(){
   camX=U[0].x*16.f-VIEW_W/2; camY=U[0].y*16.f-VIEW_H/2;
   Log("Boarding "+n.name+". Hostiles: "+FACTION_NAME[MS.faction]+".",P::acc);
   Log(string("Environment: ")+ENV_NAME[MS.env]+". "+ENV_DESC[MS.env],P::steel);
-  Log(MS.type==0?"Objective: recover the data core, then reach extraction.":MS.type==1?"Objective: purge all hostiles, then extract.":"Objective: kill the commander, then extract.",P::gold);
+  Log(MS.type==0?"Objective: recover the sealed data core, then reach extraction.":MS.type==1?"Objective: purge all hostiles, then extract.":"Objective: kill the commander, then extract.",P::gold);
 }
 void MissionComplete(bool ok){
   if(trailerOn) return;
@@ -175,6 +177,7 @@ void MissionComplete(bool ok){
     if(saved){ MS.reward+=60*saved; GainXP(20*saved); }
     resultCredits=MS.reward; pc.credits+=MS.reward; n.cleared=true; pc.missions++; int bx=30+MS.depth*10; GainXP(bx); resultXP+=bx;
     if(n.type==N_GATE){ pc.sector++; if(pc.sector>3){ gs=GS_VICTORY; if(!levelMode) std::remove(SavePath().c_str()); return; } GenSector(); pc.node=0; } }
+  if(pc.bloom>0) pc.bloom/=2; // Bloom fades once you're out of the magic
   pc.shopSeed++; Recalc(); gs=GS_RESULT; ov=OV_NONE;
 }
 void GameOver(const string& cause){ if(gs==GS_GAMEOVER||trailerOn) return; deathCause=cause; gs=GS_GAMEOVER; ov=OV_NONE; if(!levelMode) std::remove(SavePath().c_str()); }
@@ -184,37 +187,37 @@ void OpenLoot(int x,int y){ lootX=x; lootY=y; ov=OV_LOOT; }
 // ================================================================ events
 struct EvDef{ const char* title; const char* text; vector<string> opts; };
 static const vector<EvDef> EVENTS={
- {"Drifting Pod","An escape pod tumbles past the viewport, its beacon still blinking a Concord rescue code. Something inside is knocking.",{"Crack it open","Leave it to the dark"}},
- {"Reaver Toll","A Reaver gunship slides alongside, painted with teeth. \"Toll's sixty, little ship. Or we take it from the wreck.\"",{"Pay 60 credits","Refuse and run","[Gorvak] Challenge their champion"}},
- {"The Murmur Sings","The comms fill with a choir, soft and beautiful. It is singing your name. It knows things about you.",{"Listen","Rip out the comms wiring"}},
- {"Dead Freighter","A gutted ore freighter hangs in the dark, cargo holds open. No life signs. Probably.",{"Scavenge it","Keep moving"}},
- {"Concord Distress Call","A distress beacon in a Concord code unused for two hundred years. Somebody, or something, wants company.",{"Answer it","Ignore it"}},
- {"Freedom Runners","A battered Skrit shuttle hails you. Escaped thralls, collars cut, begging for fuel to reach a free hold.",{"Give them a fuel cell","Turn them away","Sell their position to slavers"}},
- {"Kharn Trade Barge","A Kharn hold-barge rumbles past, lit like a cathedral. Its hold-merchant offers fuel and ammunition at fair Kharn prices.",{"Buy 2 fuel (60 cr)","Buy 40 rounds (50 cr)","Wave them off"}},
- {"Micrometeor Storm","Sensors scream. A storm of micrometeors lies across your route.",{"Push straight through","Burn fuel to detour"}},
- {"Ghost Signal","Your own ship's call-sign is broadcasting from ahead. When you arrive there is a Grey Mare, burned out, with your body in the pilot seat.",{"Search the wreck","Burn it and leave"}},
- {"Vel'Sari Pilgrim","A lone Vel'Sari in a cracked lifeboat asks passage to the next node. Her skin shows the song moving underneath.",{"Take her aboard","Leave her"}},
- {"Black-Lab Surgeon","A clinic ship with no registry. The surgeon smiles with too many teeth. \"Upgrades, captain? Cash only. No questions.\"",{"Buy an implant (120 cr)","Leave quickly"}},
+ {"Drifting Pod","An escape pod tumbles past the viewport, its beacon still blinking an old Legion rescue code. Something inside is knocking.",{"Crack it open","Leave it to the dark"}},
+ {"Triad Toll Gate","A Lantern Triad gunship slides alongside, red lanterns strung from its guns. \"Toll's sixty, little ship. Or we collect it from the wreck.\"",{"Pay 60 credits","Refuse and run","[Legionary] Challenge their champion"}},
+ {"Bloom Storm","A Bloom storm rolls over the hull, violet and humming. The comms fill with a voice made of all five elements. It knows your name.",{"Listen","Rip out the comms wiring"}},
+ {"Dead Freighter","A gutted Scrapper freighter hangs in the dark, cargo holds open. No life signs. Probably.",{"Scavenge it","Keep moving"}},
+ {"Imperial Distress Call","A distress call in an Imperial code nobody has used since the Unmaking. Somebody, or something, wants company.",{"Answer it","Ignore it"}},
+ {"Pen Runners","A battered shuttle hails you. Paleborn escapees from the Pale pens, brands scratched raw, begging for fuel to reach a free hold.",{"Give them a fuel cell","Turn them away","Sell their position to the Court"}},
+ {"Gwantso Trade Barge","A Gwantso hold-barge rumbles past, lit like a cathedral. Its merchant strokes her tentacle beard and offers fuel and ammunition at fair Gwantso prices.",{"Buy 2 fuel (60 cr)","Buy 40 rounds (50 cr)","Wave them off"}},
+ {"Ward-Ship Cordon","Sensors scream. A Court ward-ship has strung a net of burning Ninefold sigils across your route.",{"Push straight through","Burn fuel to detour"}},
+ {"Lucina Time-Slip","Your own call-sign is broadcasting from a fold of Lucina's broken time. There you find a Grey Mare, vine-choked and decades old, with your body in the pilot seat.",{"Search the wreck","Burn it and leave"}},
+ {"Akma Pilgrim","A lone Akma in a cracked lifeboat asks passage to the next node. The Court sigils on her wrists have been burned away.",{"Take her aboard","Leave her"}},
+ {"Back-Alley Surgeon","A lantern-lit clinic ship with no registry. The surgeon smiles with too many teeth. \"Upgrades, captain? Cash only. No questions.\"",{"Buy an implant (120 cr)","Leave quickly"}},
 };
 static string Resolve(int id,int ch){
   auto dmg=[&](int v){ pc.hp=std::max(1,pc.hp-v); return " You lose "+std::to_string(v)+" HP."; };
   auto give=[&](int tier){ Inst it; for(int t=0;t<20;t++){ it=RandomLoot(tier,rng.range(0,2)); if(ITEMS[it.id].kind!=IK_AMMO) break; } if(!PackAdd(it)) pc.stash.push_back(it); return " You gain: "+ITEMS[it.id].name+"."; };
   switch(id){
-    case 0: if(ch==0){ int r=rng.range(1,100); if(r<=50) return "Inside: a dead officer and a sealed kit."+give(pc.sector+1); if(r<=80) return "A husk bursts out clawing!"+dmg(8)+" You space it."; pc.credits+=60; return "A terrified survivor. You drop her at the next port. +60 credits."; } return "You let the pod tumble on.";
-    case 1: if(ch==0){ if(pc.credits<60) return "You can't afford it. They shoot your engines for fun."+dmg(10); pc.credits-=60; return "You pay. They laugh and peel away."; }
+    case 0: if(ch==0){ int r=rng.range(1,100); if(r<=50) return "Inside: a dead Talon officer and a sealed kit."+give(pc.sector+1); if(r<=80) return "A Bloomed bursts out clawing, crystals and all!"+dmg(8)+" You space it."; pc.credits+=60; return "A terrified survivor. You drop her at the next Spire Block. +60 credits."; } return "You let the pod tumble on.";
+    case 1: if(ch==0){ if(pc.credits<60) return "You can't afford it. They shoot your engines for fun."+dmg(10); pc.credits-=60; return "You pay. They bow, mockingly, and peel away."; }
             if(ch==1){ if(rng.chance(50)){ pc.fuel=std::max(0,pc.fuel-1); return "You burn hard and escape, but it costs fuel."+dmg(6); } return "They lose interest. Lucky."; }
-            pc.credits+=100; return "Their champion lasts eleven seconds. The clan pays you 100 credits to leave.";
-    case 2: if(ch==0){ pc.bonus[ST_PSI]+=3; Recalc(); return "The song fills you. You understand things you shouldn't. Permanent +3 Psi."+dmg(6)+give(2); } return "You tear out the wiring. Silence. It feels like grief.";
+            pc.credits+=100; return "Their champion lasts eleven seconds against Legion drill. The Triad pays you 100 credits to forget their faces.";
+    case 2: if(ch==0){ pc.bonus[ST_PSI]+=3; Recalc(); return "Raw magic floods you. You understand things you shouldn't. Permanent +3 Essence."+dmg(6)+give(2); } return "You tear out the wiring. Quiet. It feels like grief.";
     case 3: if(ch==0){ pc.fuel++; if(rng.chance(50)){ pc.ammo+=25; return "You drain its tanks (+1 fuel) and find loose ammo (+25 rounds)."; } return "You drain its tanks. +1 fuel."; } return "You leave it to rust.";
-    case 4: if(ch==0){ if(rng.chance(60)){ PackAdd(MakeInst(FindItem("Med-Patch"),2)); PackAdd(MakeInst(FindItem("Trauma Kit"))); return "A dead medical frigate. You take its supplies: 2 Med-Patches, 1 Trauma Kit."; } return "A Concord security drone was waiting. It shoots before you shoot it."+dmg(10); } return "You leave the past alone.";
-    case 5: if(ch==0){ if(pc.fuel<1) return "You have no fuel to give. They understand."; pc.fuel--; string r=" They press a gift into your hands."+give(2); if(RACES[pc.race].name=="Skrit") { pc.fuel++; r+=" A Skrit elder recognises your collar and refuels you."; } return "They weep and thank you."+r; }
+    case 4: if(ch==0){ if(rng.chance(60)){ PackAdd(MakeInst(FindItem("Med-Patch"),2)); PackAdd(MakeInst(FindItem("Trauma Kit"))); return "A dead Legion hospital ship. You take its supplies: 2 Med-Patches, 1 Trauma Kit."; } return "A Ward Wisp was waiting in the wreck. It fires before you crack it."+dmg(10); } return "You leave the past alone.";
+    case 5: if(ch==0){ if(pc.fuel<1) return "You have no fuel to give. They understand."; pc.fuel--; string r=" They press a gift into your hands."+give(2); if(RACES[pc.race].name=="Paleborn") { pc.fuel++; r+=" A Paleborn elder recognises your pen-brand and refuels you."; } return "They weep and thank you."+r; }
             if(ch==1) return "You close the channel. Their shuttle drifts on.";
-            pc.credits+=120; return "You sell them out. The slavers pay 120 credits. You don't sleep well.";
-    case 6: if(ch==0){ if(pc.credits<60) return "Not enough credits."; pc.credits-=60; pc.fuel+=2; return "Two fuel cells, Kharn-sealed."; }
-            if(ch==1){ if(pc.credits<50) return "Not enough credits."; pc.credits-=50; pc.ammo+=40; return "Forty rounds of good Kharn brass."; } return "The barge rumbles off.";
-    case 7: if(ch==0) return "Rocks hammer the hull."+dmg(8); if(pc.fuel>0){ pc.fuel--; return "The detour costs a fuel cell."; } return "No fuel to detour. You push through."+dmg(8);
-    case 8: if(ch==0){ pc.bonus[ST_HP]-=4; Recalc(); return "Your own corpse is wearing a relic. You take it. Something in you is less, afterwards. -4 max HP permanently."+give(4); } return "You burn the wreck. Some things should stay buried.";
-    case 9: if(ch==0){ GainXP(45); return "She talks of the old choirs all the way to the next node. You learn a lot. +45 XP."; } return "You leave her drifting.";
+            pc.credits+=120; return "You sell them out. A Court ward-ship pays 120 credits. You don't sleep well.";
+    case 6: if(ch==0){ if(pc.credits<60) return "Not enough credits."; pc.credits-=60; pc.fuel+=2; return "Two fuel cells, Gwantso-sealed."; }
+            if(ch==1){ if(pc.credits<50) return "Not enough credits."; pc.credits-=50; pc.ammo+=40; return "Forty rounds of good Gwantso brass."; } return "The barge rumbles off.";
+    case 7: if(ch==0) return "The sigils scorch the hull."+dmg(8); if(pc.fuel>0){ pc.fuel--; return "The detour costs a fuel cell."; } return "No fuel to detour. You push through."+dmg(8);
+    case 8: if(ch==0){ pc.bonus[ST_HP]-=4; Recalc(); return "Your own corpse is wearing an Imperial Relic. You take it. Something in you is less, afterwards. -4 max HP permanently."+give(4); } return "You burn the wreck. Some futures should stay buried.";
+    case 9: if(ch==0){ GainXP(45); return "She talks of the Thousand-Year Court all the way to the next node. You learn a lot. +45 XP."; } return "You leave her drifting.";
     case 10: if(ch==0){ if(pc.credits<120) return "\"No cash, no cutting.\""; pc.credits-=120;
                Inst it; for(int t=0;t<40;t++){ int id=TIERS[std::min(4,pc.sector+1)][rng.next()%TIERS[std::min(4,pc.sector+1)].size()]; if(ITEMS[id].kind==IK_IMPLANT||ITEMS[id].kind==IK_CYBER){ it=MakeInst(id); break; } }
                if(it.id<0) return "The surgeon shrugs. Out of stock. Refund."; if(!PackAdd(it)) pc.stash.push_back(it); return "Fresh from the vat: "+ITEMS[it.id].name+"."; }
@@ -222,7 +225,7 @@ static string Resolve(int id,int ch){
   }
   return "";
 }
-static bool EvOptOK(int id,int ch){ if(id==1&&ch==2) return RACES[pc.race].name=="Gorvak"; return true; }
+static bool EvOptOK(int id,int ch){ if(id==1&&ch==2) return RACES[pc.race].name=="Legionary"; return true; }
 
 static void Arrive(){
   Node& n=NODES[pc.node];
@@ -314,7 +317,7 @@ static void ScreenMenu(){
   ClearBackground(P::bg); Stars(20);
   HullArt(300,70,300,120,false);
   Title("VOIDHAUL",40,60,40);
-  Tx("A tactical salvage roguelike of the Shattered Reach",42,104,P::dim);
+  Tx("A tactical salvage roguelike of the Spires",42,104,P::dim);
   float y=150; bool has=SaveExists();
   if(Btn({40,y,170,22},"New captain")){ gs=GS_CREATE; } y+=28;
   if(Btn({40,y,170,22},"Continue",has)){ if(LoadGame()){ gs=GS_SHIP; Msg("Welcome back, Captain."); } } y+=28;
@@ -349,7 +352,7 @@ static void ScreenCreate(){
   DrawRectangle(504,52,80,80,{16,17,20,255});
   (void)spr; DrawPerson(RaceLook(crRace),508,58,CLASSES[crCls].col,false,3,sinf(T*2.2f)>0.3f?1:0);
   const int show[]={ST_HP,ST_AP,ST_ACC,ST_DODGE,ST_ARMOR,ST_MDMG,ST_RDMG,ST_HACK,ST_PSI,ST_STEALTH};
-  for(int i=0;i<10;i++){ float yy=142.f+(i%5)*15; float xx=i<5?468:548; static const char* SN[ST_COUNT]={"HP","AP","Accuracy","Dodge","Armor","Melee","Ranged","Crit","Sight","Stealth","Hacking","Healing","rFire","rToxin","rShock","Psi"}; Tx(SN[show[i]],xx,yy,P::dim); string v=std::to_string(pc.st[show[i]])+(STAT_ISPCT[show[i]]?"%":""); Tx(v,xx+74-TW(v),yy,P::ink); }
+  for(int i=0;i<10;i++){ float yy=142.f+(i%5)*15; float xx=i<5?468:548; static const char* SN[ST_COUNT]={"HP","AP","Accuracy","Dodge","Armor","Melee","Ranged","Crit","Sight","Stealth","Hacking","Healing","rFire","rToxin","rShock","Essence"}; Tx(SN[show[i]],xx,yy,P::dim); string v=std::to_string(pc.st[show[i]])+(STAT_ISPCT[show[i]]?"%":""); Tx(v,xx+74-TW(v),yy,P::ink); }
   // description
   PanelR({16,230,612,96});
   string t1,t2,t3; int info=hoverInfo;
@@ -392,7 +395,7 @@ static void ScreenCodex(){
       Tx("HP "+std::to_string(e.hp)+"  AP "+std::to_string(e.ap)+"  Armor "+std::to_string(e.armor)+"  "+(e.melee?"Melee":"Range "+std::to_string(e.range))+"  "+DT_NAME[e.dt]+" "+std::to_string(e.dmin)+"-"+std::to_string(e.dmax),60,(float)y+14,P::dim);
       Tx(e.desc,60,(float)y+25,P::ink); y+=40; } }
   if(codexTab==5){ int y=44-codexScroll*4; for(int i=1;i<P_COUNT;i++){ Tx(PERKS[i].name,24,(float)y,P::psi); Tx(PERKS[i].desc,140,(float)y,P::ink); y+=13; }
-    Tx("Perks come from races, subclasses, and items: weapons, armor, implants, Relics, Grafts and Sigils.",24,(float)y+6,P::dim); }
+    Tx("Perks come from races, subclasses, and items: weapons, armor, implants, Imperial Relics, Grafts and Sigils.",24,(float)y+6,P::dim); }
 }
 
 // ================================================================ ship hub (3/4 cutaway scene)
@@ -697,7 +700,7 @@ static void ScreenShip(){
 static void ScreenStarmap(){
   ClearBackground({6,7,10,255}); Stars(4);
   Title("SECTOR "+std::to_string(pc.sector)+" OF 3",16,10,20);
-  Tx("Fuel "+std::to_string(pc.fuel)+"   Each jump costs 1 fuel. Reach the Lattice Gate to break through.",180,16,P::dim);
+  Tx("Fuel "+std::to_string(pc.fuel)+"   Each jump costs 1 fuel. Reach the Ward Gate to break through.",180,16,P::dim);
   Node& cur=NODES[pc.node];
   for(auto& n:NODES) for(int l:n.links){ Node& m=NODES[l]; bool act=(&n==&cur); DrawLineEx({n.x,n.y},{m.x,m.y},act?2.f:1.f,act?ColorAlpha(P::acc,0.8f):ColorAlpha(P::line,0.8f)); }
   int hov=-1;
@@ -707,7 +710,7 @@ static void ScreenStarmap(){
     float r = n.type==N_GATE?11:8; bool h=CheckCollisionPointCircle(MV,{n.x,n.y},r+4); if(h) hov=(int)i;
     if(reach){ DrawCircleLines((int)n.x,(int)n.y,r+4+sinf(T*4)*1.5f,P::acc); }
     DrawCircle((int)n.x,(int)n.y,r,n.cleared?ColorAlpha(c,0.35f):c); DrawCircleLines((int)n.x,(int)n.y,r,BLACK);
-    const char* g[]={"H","D","S","O","!","$","?","G"}; TxC(g[n.type],n.x,n.y-4,BLACK);
+    const char* g[]={"M","R","S","O","!","$","?","G"}; TxC(g[n.type],n.x,n.y-4,BLACK);
     if((int)i==pc.node){ DrawPerson(RaceLook(pc.race),n.x-12,n.y-36+sinf(T*3)*2,CLASSES[pc.cls].col); }
     TxC(n.cleared&&n.type!=N_START?"cleared":"",n.x,n.y+r+3,P::faint);
     if(h&&reach&&LCLK){ EatClick(); Jump((int)i); return; }
@@ -716,7 +719,7 @@ static void ScreenStarmap(){
     PanelR({x,y,190,64},{14,15,18,240},P::acc); Tx(n.name,x+6,y+6,P::ink); Tx(NODE_NAME[n.type],x+6,y+18,P::gold);
     if(n.type!=N_TRADER&&n.type!=N_BEACON&&n.type!=N_START) { Tx(string("Hostiles: ")+FACTION_NAME[n.faction],x+6,y+30,P::dim); Tx("Threat: "+string(n.col+pc.sector*2,'*'),x+6,y+42,P::blood); }
     else Tx(n.type==N_TRADER?"Buy and sell gear.":n.type==N_BEACON?"Something is calling.":"",x+6,y+30,P::dim); }
-  Tx("H home  D derelict  S station  O outpost  ! hive  $ trader  ? beacon  G gate",16,342,P::faint);
+  Tx("M Grey Mare  R ruin  S spire  O outpost  ! lab  $ trader  ? call  G gate",16,342,P::faint);
   if(Btn({540,332,88,22},"Back to ship")||IsKeyPressed(KEY_ESCAPE)) gs=GS_SHIP;
 }
 
@@ -737,7 +740,7 @@ static void ScreenBrief(){
   PanelR({60,40,520,280});
   Title(n.name,76,52,20);
   Tx(string(NODE_NAME[n.type])+"  -  "+FACTION_NAME[n.faction],76,80,P::acc);
-  static const char* desc[]={"","A dead ship drifting with its lights still on. Salvage teams don't come back from these.","A Concord waystation. Its security grid never got the order to stand down.","A Reaver clan outpost bolted together from stolen hulls.","Organic growth covers every corridor. The walls breathe. The song is loud here.","","","The gate's guardian waits in its control hub. Kill it to break through to the next sector."};
+  static const char* desc[]={"","An Unmaking-era ruin with its lanterns still lit. Salvage crews don't come back from these.","A Court-run Spire block. Its ward-grid never got the order to stand down.","A Talon outpost that went quiet. Whoever holds it now bolted it shut with stolen hull plate.","An Elf experiment site. Crystal growth covers every corridor, the walls breathe, and the Bloom is thick here.","","","The ward gate's guardian waits at its anchor. Kill it to break through to the next sector."};
   int h=TxWrap(desc[n.type],76,98,488,P::ink,12);
   float y=110.f+h;
   Tx("Threat level "+std::to_string(n.col)+"   /   Reward "+std::to_string(60+25*pc.sector+12*std::max(1,n.col)+(n.type==N_GATE?250:0))+" credits",76,y,P::gold); y+=18;
@@ -755,14 +758,14 @@ static void ScreenResult(){
   Tx("Credits earned: "+std::to_string(resultCredits),136,y,P::gold); y+=16;
   Tx("Experience: "+std::to_string(resultXP),136,y,P::psi); y+=16;
   Tx("Turns taken: "+std::to_string(MS.turn),136,y,P::dim); y+=22;
-  TxWrap(resultOK?"The Grey Mare's grapples let go. You drift away from the wreck with your haul.":"You fall back to the Grey Mare empty-handed. The contract stays open.",136,y,368,P::dim,12);
+  TxWrap(resultOK?"The Grey Mare's grapples let go. You pull away from the ruin with your haul.":"You fall back to the Grey Mare empty-handed. The contract stays open.",136,y,368,P::dim,12);
   if(Btn({380,266,124,22},"Return to ship")){ gs=GS_SHIP; SaveGame(); }
 }
 static void ScreenEnd(bool win){
   ClearBackground(P::bg); Stars(win?10:2);
   PanelR({80,40,480,280});
-  Title(win?"THE REACH FALLS SILENT":"YOUR RUN ENDS",96,54,20);
-  int h=TxWrap(win?LORE_ENDING:("Captain "+pc.name+" - "+deathCause+".\n\nThe Grey Mare drifts on without you, its lights still on, waiting for the next salvage crew to find it."),96,86,448,P::ink,12);
+  Title(win?"EVERY SPIRE SAW IT":"YOUR RUN ENDS",96,54,20);
+  int h=TxWrap(win?LORE_ENDING:("Captain "+pc.name+" - "+deathCause+".\n\nThe Grey Mare drifts on without you, its lanterns still lit, waiting for the next salvage crew to find it."),96,86,448,P::ink,12);
   float y=100.f+h;
   Tx("Level "+std::to_string(pc.lvl)+"   Kills "+std::to_string(pc.kills)+"   Missions "+std::to_string(pc.missions)+"   Sector "+std::to_string(std::min(3,pc.sector)),96,y,P::gold);
   if(Btn({400,288,144,22},"Main menu")){ gs=GS_MENU; U.clear(); }
@@ -877,6 +880,7 @@ static void DrawMissionWorld(){
     Color sh=shadeAt(x,y,c); float px=x*16-ox, py=y*16-oy; float b=sh.g/255.f;
     PXA_Tile(x,y,px,py,sh);
     if(c.t!=T_WATER) PXA_Deco(x,y,px,py,sh);
+    if(c.tz) PXA_TimePocket(c.tz,px,py,(float)GetTime());
     if(c.decal==1||c.decal==4){ uint32_t h=Hash(x,y*3); Color dc=c.decal==1?Color{(unsigned char)(110*b),(unsigned char)(12*b),(unsigned char)(10*b),255}:Color{(unsigned char)(60*b),(unsigned char)(100*b),(unsigned char)(20*b),255};
       for(int k=0;k<14;k++){ float ddx=(float)((h>>(k*3))%20)/2+3, ddy=(float)((h>>(k*2+5))%20)/2+3; DrawRectangleRec({px+ddx,py+ddy,0.5f+0.5f*(k%3==0)+0.5f*(k%4==1),0.5f+0.5f*(k%2)},dc); } }
     if(c.decal==2){ DrawCircle((int)px+8,(int)py+8,6.5f,ColorAlpha(BLACK,0.28f)); DrawCircle((int)px+8,(int)py+8,4,ColorAlpha(BLACK,0.25f)); }
@@ -951,7 +955,9 @@ static void DrawSidebar(){
   Tx(RACES[pc.race].name+" "+CLASSES[pc.cls].sub[pc.sub].name+"  Lv"+std::to_string(pc.lvl),x,y,CLASSES[pc.cls].col); y+=12;
   Bar(x,y,176,4,(float)pc.xp,(float)XPNeed(),P::psi); y+=8;
   Tx("HP",x,y,P::dim); Bar(x+18,y,120,10,(float)p.hp,(float)p.maxhp,P::blood); Tx(std::to_string(p.hp)+"/"+std::to_string(p.maxhp),x+142,y+1,P::ink); y+=14;
-  Tx("AP",x,y,P::dim); for(int i=0;i<std::max(p.ap,pc.st[ST_AP]);i++){ Color c= i<p.ap? P::gold : P::faint; DrawRectangle((int)x+18+i*11,(int)y,9,9,c); } y+=14;
+  Tx("AP",x,y,P::dim); for(int i=0;i<std::max(p.ap,pc.st[ST_AP]);i++){ Color c= i<p.ap? P::gold : P::faint; DrawRectangle((int)x+18+i*11,(int)y,9,9,c); }
+  { Color bc= pc.bloom>=80? P::toxic : pc.bloom>=50? P::psi : Color{150,120,200,255}; Tx("BLOOM",x+112,y+1,bc); Bar(x+146,y+1,30,8,(float)pc.bloom,100.f,bc);
+    if(Hover({x+112,y,64,10})) Tx("Bloom "+std::to_string(pc.bloom)+"/100: 50+ Essence up, Accuracy down; 80+ sickness; 100 mutates",x-300,y+12,P::psi); } y+=14;
   if(pc.moveFree>0){ Tx("Fleet: "+std::to_string(pc.moveFree)+" free steps",x,y,P::good); y+=11; }
   // weapons
   for(int k=0;k<2;k++){
@@ -997,7 +1003,7 @@ static void DrawSidebar(){
     y+=25; }
   // status
   string st; if(p.stun) st+="Stunned "; if(p.burn) st+="Burning "; if(p.poison) st+="Poisoned "; if(p.bleed) st+="Bleeding "; if(p.brace) st+="Braced ";
-  for(int b=0;b<B_COUNT;b++) if(pc.buffT[b]>0){ static const char* BN[]={"Focus","Rage","Cloak","Ironhide","Regen","Psi","Antitox","Cool","Clarity"}; st+=string(BN[b])+" "; }
+  for(int b=0;b<B_COUNT;b++) if(pc.buffT[b]>0){ static const char* BN[]={"Focus","Rage","Cloak","Ironhide","Regen","Essence","Antitox","Cool","Clarity"}; st+=string(BN[b])+" "; }
   if(pc.scanT) st+="Scanner ";
   if(!st.empty()){ TxWrap(st,x,y,176,P::toxic); y+=12; }
   // objective
@@ -1139,7 +1145,7 @@ static void OvInventory(){
   Tx("HP "+std::to_string(pu&&!ship?pu->hp:pc.hp)+"/"+std::to_string(pc.maxhp),236,sy,P::blood);
   Tx("AP "+std::to_string(pc.st[ST_AP]),330,sy,P::gold); Tx("ARM "+std::to_string(pc.st[ST_ARMOR]),376,sy,P::steel);
   Tx("ACC "+std::to_string(pc.st[ST_ACC])+"  DOD "+std::to_string(pc.st[ST_DODGE])+"  CRT "+std::to_string(pc.st[ST_CRIT])+"%",236,sy+12,P::dim);
-  Tx("MEL +"+std::to_string(pc.st[ST_MDMG])+"%  RNG +"+std::to_string(pc.st[ST_RDMG])+"%  PSI "+std::to_string(pc.st[ST_PSI]),236,sy+24,P::dim);
+  Tx("MEL +"+std::to_string(pc.st[ST_MDMG])+"%  RNG +"+std::to_string(pc.st[ST_RDMG])+"%  ESS "+std::to_string(pc.st[ST_PSI]),236,sy+24,P::dim);
   Tx("HCK "+std::to_string(pc.st[ST_HACK])+"  STL "+std::to_string(pc.st[ST_STEALTH])+"  SGT "+std::to_string(pc.st[ST_SIGHT]),236,sy+36,P::dim);
   Tx("rFIRE "+std::to_string(pc.st[ST_RFIRE])+"%  rTOX "+std::to_string(pc.st[ST_RTOX])+"%",236,sy+48,P::dim);
 
@@ -1158,7 +1164,7 @@ static void OvInventory(){
   } else {
     Tx("STATUS",426,36,P::acc);
     TxWrap("Grenades and tools: click to aim them on the map. Medkits and drugs apply instantly.",426,50,190,P::dim,11);
-    float y=100; for(int b=0;b<B_COUNT;b++) if(pc.buffT[b]>0){ static const char* BN[]={"Focus","Rage","Cloak","Ironhide","Regen","Psi","Antitox","Coolant","Clarity"}; Tx(string(BN[b])+" - "+std::to_string(pc.buffT[b])+" turns",426,y,P::psi); y+=11; }
+    float y=100; for(int b=0;b<B_COUNT;b++) if(pc.buffT[b]>0){ static const char* BN[]={"Focus","Rage","Cloak","Ironhide","Regen","Essence","Antitox","Coolant","Clarity"}; Tx(string(BN[b])+" - "+std::to_string(pc.buffT[b])+" turns",426,y,P::psi); y+=11; }
     Rectangle dz{424,250,196,62}; bool hz=DRAG.on&&Hover(dz);
     DrawRectangleRec(dz,hz?ColorAlpha(P::blood,0.25f):P::panel); DrawRectangleLinesEx(dz,1,hz?P::blood:P::line);
     TxC("Drop on the floor",522,276,hz?P::ink:P::faint);
@@ -1305,9 +1311,9 @@ static void OvContext(){
 static void OvTerminal(){
   DrawRectangle(0,0,VW,VH,ColorAlpha(BLACK,0.6f));
   PanelR({120,60,400,240},{8,14,10,255},P::toxic);
-  Tx("CONCORD SECURITY TERMINAL  //  ACCESS GRANTED",134,70,P::toxic);
-  Tx("One command before the session locks:",134,86,{90,140,80,255});
-  const char* opts[]={"Release all door locks","Seize turrets and drones","Kill the lights (darkness, stealth)","Cycle every airlock (vents rooms to space)","Download deck plans (reveal map)","Sound the alarm (reveal all hostiles, draw them here)"};
+  Tx("COURT WARD TERMINAL  //  SEALS CRACKED",134,70,P::toxic);
+  Tx("One command before the wards reseal:",134,86,{90,140,80,255});
+  const char* opts[]={"Release all door locks","Seize turrets, totems and wisps","Kill the lights (darkness, stealth)","Cycle every airlock (vents rooms to space)","Download deck plans (reveal map)","Sound the alarm (reveal all hostiles, draw them here)"};
   for(int i=0;i<6;i++){ if(Btn({134,104.f+i*28,372,24},string("> ")+opts[i],true,P::toxic)){ TermAction(i); ov=OV_NONE; return; } }
   if(IsKeyPressed(KEY_ESCAPE)){ ov=OV_NONE; termX=-1; }
 }
@@ -1525,6 +1531,14 @@ static void AutoStep(){
   if(AF==1540&&gs==GS_MISSION){ R3D_Set(false); for(int y=0;y<MH;y++) for(int x=0;x<MW;x++) if(Dist(x,y,U[0].x,U[0].y)<=16) At(x,y).seen=true; }
   for(int e=0;e<ENV_COUNT;e++){ if(AF==1542+e*6&&gs==GS_MISSION) MS.env=e; if(AF==1546+e*6&&gs==GS_MISSION) Shot("14_px_env_"+std::to_string(e)+".png"); }
   if(AF==1580) R3D_Set(true);
+  { static int keon=-1; // lore mechanics: the Keonagma's reality warp and Overgrowth time pockets
+    if(AF==1600&&gs==GS_MISSION){ MS.env=ENV_BIO; U[0].maxhp=U[0].hp=999; for(int j=-3;j<=3;j++) for(int i=-3;i<=3;i++) if(InB(U[0].x+i,U[0].y+j)&&At(U[0].x+i,U[0].y+j).t==T_FLOOR) At(U[0].x+i,U[0].y+j).tz=1;
+      for(int r=3;r<=6&&keon<0;r++) for(int k=0;k<8&&keon<0;k++){ static const int DXA[8]={1,-1,0,0,1,1,-1,-1}, DYA[8]={0,0,1,-1,1,-1,1,-1}; int x=U[0].x+DXA[k]*r, y=U[0].y+DYA[k]*r;
+        if(Walkable(x,y,nullptr,false)&&UnitAt(x,y)<0&&LOS(x,y,U[0].x,U[0].y)){ SpawnUnit(E_PRIME,x,y,1,3); keon=(int)U.size()-1; U[keon].aware=true; U[keon].maxhp=U[keon].hp=9999; At(x,y).tz=2; } } }
+    if(AF==1690&&gs==GS_MISSION){ bool warp=false, tz=false; for(auto& l:LOGS){ if(l.first.find("rewrites the room")!=string::npos) warp=true; if(l.first.find("Time ")==0) tz=true; }
+      printf("LORETEST warp=%d timepocket=%d keonagma=%d\n",warp,tz,keon>=0); fflush(stdout); }
+    if(AF==1692&&gs==GS_MISSION) Shot("15_keonagma.png");
+    if(AF==1694&&gs==GS_MISSION){ if(keon>=0&&keon<(int)U.size()) U[keon].alive=false; U[0].maxhp=U[0].hp=pc.maxhp; } }
   if(AF==2400){ if(gs==GS_MISSION) MissionComplete(true); }
   if(AF==2404) Shot("08_result.png");
   if(AF==2406){ gs=GS_CODEX; codexTab=3; }
@@ -1592,6 +1606,16 @@ static int LogicTest(){
     for(int t=0;t<2;t++) for(int i=0;i<(t?ST_N:CT_N);i++){ const TNode& nd=TNodeOf(t,i); if(nd.kind==TN_UP&&!std::count(have.begin(),have.end(),nd.arg)){ printf("upgrade %s targets a missing skill\n",nd.name); fails++; } }
     Recalc(); if(SkillCD(SkillOf(0))<1){ printf("cooldown below 1\n"); fails++; }
   }
+  { // Bloom (LORE.md): thresholds, mutation, Gwantso halving, purge tonics
+    pc=Player(); pc.race=0; pc.cls=0; gs=GS_SHIP; Recalc(); int acc0=pc.st[ST_ACC], ess0=pc.st[ST_PSI];
+    AddBloom(55); if(pc.bloom!=55||pc.st[ST_ACC]!=acc0-5||pc.st[ST_PSI]!=ess0+10){ printf("bloom50 fail %d %d %d\n",pc.bloom,pc.st[ST_ACC],pc.st[ST_PSI]); fails++; }
+    int bsum=0; for(int i=0;i<ST_COUNT;i++) bsum+=abs(pc.bonus[i]);
+    AddBloom(60); int bsum2=0; for(int i=0;i<ST_COUNT;i++) bsum2+=abs(pc.bonus[i]); if(pc.bloom!=60||bsum2<=bsum){ printf("mutation fail %d\n",pc.bloom); fails++; }
+    pc=Player(); pc.race=1; AddBloom(20); if(pc.bloom!=10){ printf("gwantso bloom fail %d\n",pc.bloom); fails++; }
+    for(const char* nm: {"Gwantso Ink Draught","Leadroot Tonic"}){ int id=FindItem(nm); if(id<0){ printf("missing %s\n",nm); fails++; continue; }
+      pc=Player(); pc.bloom=70; Recalc(); pc.pack.push_back(MakeInst(id)); UseItemAt(0,0,0); if(pc.bloom>=70||!pc.pack.empty()){ printf("%s fail bloom=%d\n",nm,pc.bloom); fails++; } }
+    if(AmbientBloom(ENV_SCRAP)<=0||AmbientBloom(ENV_HULL)!=0){ printf("ambient fail\n"); fails++; }
+    pc=Player(); gs=GS_MENU; }
   printf("LOGICTEST %s items=%zu text=%zu fails=%d\n",fails?"FAIL":"OK",ITEMS.size(),chars,fails);
   return fails?1:0;
 }

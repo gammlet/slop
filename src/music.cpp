@@ -2,7 +2,7 @@
 // sine/FM keys, drums from noise and pitch sweeps, state-variable filters), a 16th-note sequencer that composes
 // each piece from a seeded description (progression, groove masks, part styles), a ping-pong delay, a small
 // Schroeder reverb, sidechain ducking and a soft-clip master. Two engines crossfade when the context changes
-// (ship -> star map -> quiet decks -> firefight -> boss ...). Runs in raylib's audio callback thread; the game
+// (ship -> star map -> quiet tiers -> firefight -> boss ...). Runs in raylib's audio callback thread; the game
 // thread only writes the atomics below.
 #include "core.h"
 #include <atomic>
@@ -64,18 +64,18 @@ const SongDef SONGS[MU_COUNT]={
   {"Voidhaul",88,50,SC_MIN,{0,5,2,6,0,5,3,4},0.f, M(1|1<<8),M(1<<12),0,M(0x4444),0,0,8, 1,3,1,0,1,4, 32,8, .25f,1.f,.85f,6,.38f,.35f,false,false,false,11},
   // SHIP: "Grey Mare at Rest" - warm swung lo-fi keys, soft drums, tape wobble
   {"Grey Mare at Rest",80,50,SC_MAJ,{0,5,3,4,0,5,1,4},.17f, M(1|1<<7|1<<10),0,0,M(0x5555),0,M(1<<4|1<<12),4, 1,0,1,1,1,16, 32,4, .0f,1.f,.85f,6,.32f,.30f,true,false,false,23},
-  // MAP: "Drift Lanes" - floating arps over a slow pulse
-  {"Drift Lanes",96,57,SC_DOR,{0,6,3,4,0,6,5,4},0.f, M(1|1<<8),0,0,0,M(1<<2|1<<6|1<<10|1<<14),0,8, 2,1,1,0,5,12, 32,8, .2f,1.f,.85f,6,.45f,.40f,false,false,false,37},
-  // EXPLORE: "Cold Decks" - drone, heartbeat, filtered pulse, dread
-  {"Cold Decks",100,40,SC_PHR,{0,0,1,0,0,0,6,1},0.f, 0,0,0,0,0,0,0, 2,0,2,0,4,4, 16,0, .0f,1.f,.9f,8,.40f,.55f,false,true,false,51},
-  // COMBAT: "Hull Breach" - driving darksynth, four on the floor, sidechain pump
-  {"Hull Breach",128,42,SC_MIN,{0,5,2,6,0,5,3,4},0.f, M(0x1111),0,M(1<<4|1<<12),M(0xffff),M(0x4444),0,0, 3,2,3,0,2,8, 32,4, .65f,1.35f,.6f,3,.30f,.15f,false,false,false,67},
-  // BOSS: "Brood Engine" - faster, harsher, phrygian menace
-  {"Brood Engine",140,36,SC_PHR,{0,1,0,6,0,1,5,6},0.f, M(0x1111|1<<14|1<<7),M(1<<4|1<<12),0,M(0xffff),M(0x4444),0,0, 3,2,3,0,3,8, 32,8, .7f,1.6f,.55f,3,.25f,.15f,false,false,true,89},
+  // MAP: "Lantern Lanes" - floating arps over a slow pulse
+  {"Lantern Lanes",96,57,SC_DOR,{0,6,3,4,0,6,5,4},0.f, M(1|1<<8),0,0,0,M(1<<2|1<<6|1<<10|1<<14),0,8, 2,1,1,0,5,12, 32,8, .2f,1.f,.85f,6,.45f,.40f,false,false,false,37},
+  // EXPLORE: "Undertier Rain" - drone, heartbeat, filtered pulse, dread
+  {"Undertier Rain",100,40,SC_PHR,{0,0,1,0,0,0,6,1},0.f, 0,0,0,0,0,0,0, 2,0,2,0,4,4, 16,0, .0f,1.f,.9f,8,.40f,.55f,false,true,false,51},
+  // COMBAT: "Ward Breach" - driving darksynth, four on the floor, sidechain pump
+  {"Ward Breach",128,42,SC_MIN,{0,5,2,6,0,5,3,4},0.f, M(0x1111),0,M(1<<4|1<<12),M(0xffff),M(0x4444),0,0, 3,2,3,0,2,8, 32,4, .65f,1.35f,.6f,3,.30f,.15f,false,false,false,67},
+  // BOSS: "Thousand-Year Court" - faster, harsher, phrygian menace
+  {"Thousand-Year Court",140,36,SC_PHR,{0,1,0,6,0,1,5,6},0.f, M(0x1111|1<<14|1<<7),M(1<<4|1<<12),0,M(0xffff),M(0x4444),0,0, 3,2,3,0,3,8, 32,8, .7f,1.6f,.55f,3,.25f,.15f,false,false,true,89},
   // WIN: "Salvage Clear" - bright and relieved
   {"Salvage Clear",104,48,SC_MAJ,{0,4,5,3,0,4,3,4},.08f, M(1|1<<8|1<<10),M(1<<4|1<<12),0,M(0x5555),0,0,4, 1,1,1,1,5,4, 16,0, .2f,1.f,.85f,6,.35f,.35f,false,false,false,101},
-  // LOSE: "Cold Water" - slow, empty
-  {"Cold Water",66,45,SC_MIN,{0,5,3,4,0,5,6,0},0.f, 0,0,0,0,0,0,99, 1,0,2,0,1,2, 16,0, .0f,1.f,.85f,8,.45f,.65f,false,false,false,113},
+  // LOSE: "Ash on the Pale" - slow, empty
+  {"Ash on the Pale",66,45,SC_MIN,{0,5,3,4,0,5,6,0},0.f, 0,0,0,0,0,0,99, 1,0,2,0,1,2, 16,0, .0f,1.f,.85f,8,.45f,.65f,false,false,false,113},
 };
 #undef M
 

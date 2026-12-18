@@ -76,15 +76,15 @@ void SHADOW(float cx,float cy,float rx,float ry,int amax){
 // ================================================================ palettes (kept in step with render3d ENVL)
 struct EP{ Color fl,fl2,wall,wall2,trim,stripe,lamp,water,pipe,grime; };
 const EP EPS[ENV_COUNT]={
-  /*hull*/    {{58,61,68,255},{70,66,56,255},{72,76,88,255},{66,70,80,255},{104,108,122,255},{190,96,42,255},{200,225,255,255},{26,52,66,255},{132,100,70,255},{20,18,16,255}},
-  /*cryo*/    {{80,94,108,255},{96,112,128,255},{98,112,130,255},{86,100,118,255},{205,226,242,255},{110,190,255,255},{170,220,255,255},{84,128,158,255},{160,182,198,255},{40,52,66,255}},
-  /*bio*/     {{52,62,48,255},{40,70,38,255},{62,74,60,255},{54,68,52,255},{100,132,78,255},{150,235,60,255},{170,255,120,255},{40,62,30,255},{88,112,72,255},{24,34,18,255}},
-  /*foundry*/ {{66,56,50,255},{90,60,40,255},{86,70,60,255},{76,62,54,255},{130,104,78,255},{255,140,40,255},{255,170,90,255},{24,21,20,255},{146,84,48,255},{30,16,10,255}},
-  /*scrap*/   {{68,62,54,255},{60,70,64,255},{90,80,66,255},{66,84,82,255},{134,120,94,255},{220,190,60,255},{255,220,160,255},{46,52,42,255},{112,106,92,255},{28,24,18,255}},
-  /*reactor*/ {{52,52,62,255},{40,60,70,255},{64,62,78,255},{58,56,70,255},{116,104,128,255},{255,60,50,255},{255,120,110,255},{34,28,50,255},{106,98,126,255},{22,10,14,255}}};
+  /*undertier*/ {{38,40,50,255},{48,42,54,255},{70,64,76,255},{60,64,74,255},{96,88,108,255},{255,64,176,255},{210,170,255,255},{30,28,58,255},{70,66,74,255},{14,10,18,255}},
+  /*spire*/     {{208,210,206,255},{160,206,186,255},{224,226,220,255},{198,218,208,255},{206,170,86,255},{80,196,156,255},{226,242,255,255},{120,196,176,255},{214,178,90,255},{150,156,156,255}},
+  /*overgrowth*/{{64,68,60,255},{52,80,56,255},{104,104,94,255},{88,96,84,255},{128,124,108,255},{180,100,255,255},{190,160,255,255},{44,70,64,255},{80,62,44,255},{22,30,20,255}},
+  /*exile ark*/ {{80,62,50,255},{98,66,44,255},{98,74,60,255},{80,78,76,255},{152,120,76,255},{226,176,60,255},{255,168,90,255},{40,30,24,255},{132,76,44,255},{30,16,10,255}},
+  /*the pale*/  {{166,160,142,255},{142,136,114,255},{172,166,148,255},{146,144,128,255},{114,106,86,255},{230,216,70,255},{255,238,140,255},{140,136,80,255},{110,104,88,255},{96,90,70,255}},
+  /*essence*/   {{42,40,58,255},{48,52,82,255},{60,56,84,255},{52,54,78,255},{142,122,198,255},{170,90,255,255},{150,140,255,255},{70,40,150,255},{90,84,120,255},{16,10,26,255}}};
 
 // ================================================================ atlas index
-enum { FV_PLAIN,FV_PIPES,FV_CABLES,FV_VENT,FV_LIGHT,FV_SCREEN,FV_LOCKERS,FV_DAMAGE,FV_ENV,FV_SIGN, FV_EXT=FV_SIGN+RT_COUNT, FV_N };
+enum { FV_PLAIN,FV_PIPES,FV_CABLES,FV_VENT,FV_LIGHT,FV_SCREEN,FV_LOCKERS,FV_DAMAGE,FV_ENV,FV_SIGN, FV_EXT=FV_SIGN+RT_COUNT, FV_ENVB, FV_N };
 Slot FLOOR[ENV_COUNT][RT_COUNT][4][4], GRATE[ENV_COUNT][3][2], CAP[ENV_COUNT][16], FACE[ENV_COUNT][FV_N];
 Slot DOORH[ENV_COUNT][3], DOORV[ENV_COUNT][3], WINF[ENV_COUNT][2], WSTRIP[ENV_COUNT][2][3];
 Slot SHUTF[ENV_COUNT], SHUTS[ENV_COUNT][3], VENTF[ENV_COUNT], VENTC[ENV_COUNT], ALKF[ENV_COUNT][2], ALKT[ENV_COUNT][2];
@@ -99,22 +99,55 @@ const uint8_t FW[RT_COUNT][10]={
   {26,8,8,6,12,20,4,2,6,8}, {14,26,20,10,8,4,0,8,6,4}, {20,4,6,4,14,30,2,2,8,10}, {24,4,4,4,10,4,28,6,6,10}, {22,22,6,8,12,4,0,4,14,8}};
 
 // ================================================================ floors (64x64 macro blocks, sliced into 4 tiles)
+// abstract brush-stroke script (Ninefold-style glyph): strokes inside a w x h box
+void STROKES(int x,int y,int w,int h,uint32_t s,Color c){
+  int n=2+s%3; for(int i=0;i<n;i++){ uint32_t g=(s>>(i*5+2))&31;
+    switch(g%5){
+      case 0: HL(x,y+(int)((g>>3)%3)*(h-1)/2,w,c); break;
+      case 1: VL(x+(int)((g>>3)%3)*(w-1)/2,y,h,c); break;
+      case 2: if((g>>3)&1) LN(x,y,x+w-1,y+h-1,c); else LN(x+w-1,y,x,y+h-1,c); break;
+      case 3: PX(x+((g>>3)&1?w-1:0),y+1,c); PX(x+((g>>3)&1?w-1:0),y+2,c); break;
+      default: HL(x,y+h-1,w,c); VL(x,y,h,c); break; } }
+}
+void GLYPHCOL(int x,int y,int w,int rows,uint32_t s,Color c){ for(int r=0;r<rows;r++) STROKES(x,y+r*(w+1),w,w,Hash(s+r*13,r*7+1),c); }
+Color NEON(int i){ return (i&1)? C(255,70,180) : C(60,228,255); }
+void Crack2(int x,int y,int sd,int n,Color k){ for(int s=0;s<n;s++){ int nx=x+2+HN(s,1,sd)%4, ny=y+HN(s,2,sd)%7-3; LN(x,y,nx,ny,k); LN(x,y+1,nx,ny+1,C(255,255,255,24)); if(s==2) LN(nx,ny,nx+3,ny+4,k); x=nx; y=ny; } }
+void Puddle(float cx,float cy,float rx,float ry,int sd){
+  ELL(cx,cy,rx,ry,C(12,14,24,170)); ELL(cx,cy,rx-1.5f,ry-1,C(16,18,32,120));
+  for(int k=0;k<2;k++){ Color nc=NEON(HN(k,1,sd)); int sx=(int)(cx-rx/2+HN(k,2,sd)%(int)std::max(1.f,rx)); VL(sx,(int)(cy-ry+2),(int)(ry*2-3),AL(nc,90)); VL(sx+1,(int)(cy-ry+3),(int)(ry*2-5),AL(nc,50)); }
+  HL((int)(cx-rx+2),(int)(cy-ry+1),3,C(255,255,255,40)); }
 void EnvAccent(int env,int sd){
   switch(env){
-  case ENV_HULL: SOFT(10+HN(1,1,sd)%44,10+HN(1,2,sd)%44,9,6,C(10,8,6),50); SCUFFS(64,sd+5,6); break;
-  case ENV_CRYO: { int ex=HN(2,1,sd)%2;
-    SOFT(ex?8.f:32.f,ex?32.f:8.f,ex?12.f:30.f,ex?30.f:12.f,C(214,236,252),36);
-    for(int k=0;k<70;k++){ int x=HN(k,7,sd)%64, y=HN(k,8,sd)%64; if((ex?x:y)>22&&HN(k,9,sd)%4) continue;
-      Color fc=C(222,240,255,110+HN(k,3,sd)%110); PX(x,y,fc); if(k%3==0){ Color f2=AL(fc,fc.a/2); PX(x+1,y,f2); PX(x-1,y,f2); PX(x,y+1,f2); PX(x,y-1,f2); } } break; }
-  case ENV_BIO: for(int k=0;k<3;k++){ float cx=8+HN(k,1,sd)%48, cy=8+HN(k,2,sd)%48; SOFT(cx,cy,7+HN(k,3,sd)%6,5+HN(k,4,sd)%4,C(54,104,38),100);
-      for(int j=0;j<16;j++) PX((int)cx-5+HN(j,k,sd)%11,(int)cy-4+HN(j,k+9,sd)%9,HN(j,k,sd+1)%2?C(92,156,58):C(36,72,28)); } break;
-  case ENV_FOUNDRY: SOFT(12+HN(1,1,sd)%40,12+HN(1,2,sd)%40,10,7,C(136,66,28),80); SOFT(12+HN(2,1,sd)%40,12+HN(2,2,sd)%40,7,5,C(150,76,30),70);
-    SOFT(12+HN(3,1,sd)%40,12+HN(3,2,sd)%40,9,9,C(8,6,4),100); break;
-  case ENV_SCRAP: { int x=6+HN(1,1,sd)%34, y=6+HN(1,2,sd)%38, k=HN(1,3,sd)%3; Color pc=k==0?C(64,112,110):k==1?C(152,94,46):C(106,112,60);
-    BEV(x,y,18,13,pc,14,-20); BOLT(x+1,y+1,pc); BOLT(x+15,y+1,pc); BOLT(x+1,y+10,pc); BOLT(x+15,y+10,pc); LN(x+4,y+4,x+12,y+8,SH(pc,-22)); SCUFFS(64,sd,5); break; }
-  case ENV_REACTOR: { int x=8+HN(1,1,sd)%40, y=8+HN(1,2,sd)%40; SOFT(x+6.5f,y+6.5f,13,13,C(255,40,30),24); if(HN(3,3,sd)%2){ SOFT(x+6,y+6,10,7,C(10,4,6),90); for(int i=0;i<3;i++) LN(x+i*5,y+12,x+4+i*5,y+2,C(170,36,30,170)); break; }
-    RC(x,y,13,13,C(196,166,42)); RCO(x,y,13,13,C(30,26,20)); DISC(x+6.5f,y+6.5f,1.6f,C(24,22,18));
-    for(int a=0;a<3;a++){ float an=a*2.094f-1.571f; DISC(x+6.5f+cosf(an)*3.6f,y+6.5f+sinf(an)*3.6f,1.9f,C(24,22,18)); } break; }
+  case ENV_HULL: { Puddle(14+HN(1,1,sd)%36,14+HN(1,2,sd)%36,10,6,sd); for(int k=0;k<4;k++){ int x=HN(k,3,sd)%60, y=HN(k,4,sd)%60; RC(x,y,3,2,k%2?C(200,190,170,200):C(210,80,130,200)); } break; }
+  case ENV_CRYO: { int cx=16+HN(2,1,sd)%32, cy=16+HN(2,2,sd)%32;
+    for(int r=0;r<9;r++){ HL(cx-r,cy-8+r,r*2+1,C(214,176,86)); HL(cx-r,cy+8-r,r*2+1,C(214,176,86)); }
+    for(int r=0;r<7;r++){ HL(cx-r,cy-6+r,r*2+1,C(150,204,178)); HL(cx-r,cy+6-r,r*2+1,C(150,204,178)); }
+    for(int r=0;r<3;r++){ HL(cx-r,cy-2+r,r*2+1,C(214,176,86)); HL(cx-r,cy+2-r,r*2+1,C(214,176,86)); } break; }
+  case ENV_BIO: { for(int k=0;k<3;k++){ float cx=8+HN(k,1,sd)%48, cy=8+HN(k,2,sd)%48; SOFT(cx,cy,7+HN(k,3,sd)%6,5+HN(k,4,sd)%4,C(54,104,44),110);
+      for(int j=0;j<16;j++) PX((int)cx-5+HN(j,k,sd)%11,(int)cy-4+HN(j,k+9,sd)%9,HN(j,k,sd+1)%2?C(92,156,64):C(36,72,32)); }
+    int x=HN(5,1,sd)%20, y=HN(5,2,sd)%64; for(int s=0;s<10;s++){ int nx=x+5+HN(s,3,sd)%3, ny=y+HN(s,4,sd)%5-2; LN(x,y,nx,ny,C(84,62,42)); LN(x,y+1,nx,ny+1,C(60,44,30)); LN(x,y-1,nx,ny-1,C(110,84,58)); x=nx; y=ny; }
+    for(int k=0;k<5;k++){ int fx=4+HN(k,7,sd)%56, fy=4+HN(k,8,sd)%56; Color gc=k%3?C(190,120,255):C(120,255,170); SOFT(fx,fy,4,3,gc,60); PX(fx,fy,gc); PX(fx+1,fy,SH(gc,-40)); } break; }
+  case ENV_FOUNDRY: { int x=6+HN(1,1,sd)%34, y=6+HN(1,2,sd)%38; Color pc=HN(1,3,sd)%2?C(124,72,42):C(90,90,88);
+    BEV(x,y,20,14,pc,14,-20); BOLT(x+1,y+1,pc); BOLT(x+17,y+1,pc); BOLT(x+1,y+11,pc); BOLT(x+17,y+11,pc); SOFT(x+10,y+7,6,4,C(150,70,30),60);
+    SOFT(12+HN(3,1,sd)%40,12+HN(3,2,sd)%40,9,7,C(8,6,4),110); break; }
+  case ENV_SCRAP: { Crack2(4+HN(1,1,sd)%20,10+HN(1,2,sd)%44,sd,9,C(70,64,50,230)); Crack2(30+HN(2,1,sd)%20,6+HN(2,2,sd)%50,sd+3,6,C(70,64,50,230));
+    SOFT(16+HN(3,1,sd)%32,16+HN(3,2,sd)%32,12,8,C(222,218,204),120); break; }
+  case ENV_REACTOR: { int x=12+HN(1,1,sd)%40, y=12+HN(1,2,sd)%40; SOFT(x,y,14,14,C(150,90,255),40); RING(x,y,8,9.5f,C(170,110,255,220)); RING(x,y,5,5.8f,C(110,150,255,180));
+    for(int i=0;i<8;i++){ float a=i*0.785f; PX(x+(int)(cosf(a)*7),y+(int)(sinf(a)*7),C(220,200,255)); } STROKES(x-2,y-2,5,5,Hash(sd,3),C(200,170,255)); break; }
+  }
+}
+// lighter environment layer on every floor block (keeps the env readable in every room type)
+void EnvOverlay(int env,int th,int sd){
+  switch(env){
+  case ENV_HULL: if(HN(1,9,sd)%3!=0) Puddle(10+HN(2,9,sd)%44,10+HN(3,9,sd)%44,6+HN(4,9,sd)%5,4+HN(5,9,sd)%3,sd+11); SCUFFS(64,sd+5,6);
+    for(int y=0;y<64;y++) for(int x=0;x<64;x++) if(HN(x,y,sd+77)<30) PX(x,y,C(150,160,210,26)); break;
+  case ENV_CRYO: if(th==RT_HALL||th==RT_BRIDGE||th==RT_QUARTERS||th==RT_MESS){ for(int o:{0,32}){ HL(0,o,64,C(214,176,86,200)); VL(o,0,64,C(214,176,86,200)); } }
+    for(int k=0;k<2;k++){ int x=HN(k,1,sd+5)%50, y=HN(k,2,sd+5)%50; LN(x,y,x+10+HN(k,3,sd)%10,y+6+HN(k,4,sd)%8,C(150,150,150,60)); } break;
+  case ENV_BIO: for(int k=0;k<2;k++) SOFT(8+HN(k,1,sd+9)%48,8+HN(k,2,sd+9)%48,8,5,C(50,96,40),70);
+    if(HN(3,3,sd)%2){ int x=0,y=HN(4,4,sd)%64; for(int s=0;s<12;s++){ int nx=x+5+HN(s,3,sd+1)%3, ny=y+HN(s,4,sd+1)%5-2; LN(x,y,nx,ny,C(78,58,40)); LN(x,y+1,nx,ny+1,C(56,40,28)); x=nx; y=ny; } } break;
+  case ENV_FOUNDRY: SOFT(12+HN(1,1,sd+3)%40,12+HN(1,2,sd+3)%40,9,6,C(130,62,26),70); break;
+  case ENV_SCRAP: SOFT(10+HN(1,1,sd+3)%44,10+HN(1,2,sd+3)%44,12,8,C(220,216,200),90); if(HN(5,5,sd)%2) Crack2(4+HN(6,1,sd)%40,8+HN(6,2,sd)%48,sd+7,7,C(80,74,58,200)); break;
+  case ENV_REACTOR: { Color vc=C(150,90,255,150); if(HN(1,1,sd)%2){ HL(0,1,64,vc); HL(0,2,64,C(90,50,180,90)); } else { VL(1,0,64,vc); VL(2,0,64,C(90,50,180,90)); } break; }
   }
 }
 
@@ -192,6 +225,9 @@ void PaintFloor(int env,int th,int v){
     if(v==2){ ELL(30,36,12,7,C(28,42,40)); ELL(30,35,11,6,C(40,62,60)); HL(24,32,6,C(255,255,255,60)); for(int k=0;k<10;k++) PX(18+HN(k,3,sd)%26,28+HN(k,4,sd)%16,C(80,140,52)); }
     break; }
   }
+  // pull room-theme colours toward the environment palette
+  if(th!=RT_HALL){ const float PULL[ENV_COUNT]={0.25f,0.5f,0.3f,0.3f,0.45f,0.35f}; float k=PULL[env]; for(int y=0;y<64;y++) for(int x=0;x<64;x++){ Color c=GP(x,y); SETP(x,y,MX(c,AL(E.fl,c.a),k)); } }
+  EnvOverlay(env,th,sd+v*3);
   if(accent||(v==1&&env==ENV_BIO)) EnvAccent(env,sd+v);
   // whole-block tone drift so neighbouring blocks never read as identical boxes
   { int d=HN(sd,v,77)%7-3; if(d) for(int y=0;y<64;y++) for(int x=0;x<64;x++){ Color c=GP(x,y); SETP(x,y,SH(c,d)); } }
@@ -206,10 +242,11 @@ void PaintGrate(int env,int o,int v){
   auto pipeH=[&](int y,int w,Color c){ CYLH(0,y,32,w,c,30); for(int x=4;x<32;x+=14) RC(x,y-1,2,w+2,SH(c,-34)); };
   if(o==0||o==2){ pipeV(5,5,pc); pipeV(20,4,pc2); VL(14,0,32,C(116,40,34)); VL(15,0,32,C(60,24,20)); }
   if(o==1||o==2){ pipeH(5,5,pc); pipeH(20,4,pc2); HL(0,14,32,C(116,40,34)); HL(0,15,32,C(60,24,20)); }
-  if(env==ENV_REACTOR){ if(o!=1) VL(21,0,32,C(255,70,56,200)); else HL(0,21,32,C(255,70,56,200)); }
-  if(env==ENV_FOUNDRY){ if(o!=1) VL(7,0,32,C(255,150,60,120)); else HL(0,7,32,C(255,150,60,120)); }
-  if(env==ENV_CRYO) for(int k=0;k<40;k++) PX(HN(k,1,sd)%32,HN(k,2,sd)%32,C(220,240,255,140));
-  if(env==ENV_BIO) for(int k=0;k<30;k++) PX(HN(k,1,sd)%32,HN(k,2,sd)%32,HN(k,3,sd)%2?C(70,130,50):C(110,170,60));
+  if(env==ENV_REACTOR){ if(o!=1) VL(21,0,32,C(170,90,255,220)); else HL(0,21,32,C(170,90,255,220)); }
+  if(env==ENV_HULL){ if(o!=1){ VL(14,0,32,C(255,70,180,90)); } else HL(0,14,32,C(60,228,255,90)); for(int k=0;k<12;k++) PX(HN(k,1,sd)%32,HN(k,2,sd)%32,C(120,140,200,120)); }
+  if(env==ENV_CRYO) for(int k=0;k<30;k++) PX(HN(k,1,sd)%32,HN(k,2,sd)%32,C(150,204,178,120));
+  if(env==ENV_BIO) for(int k=0;k<40;k++) PX(HN(k,1,sd)%32,HN(k,2,sd)%32,HN(k,3,sd)%4==0?C(190,120,255):HN(k,3,sd)%2?C(70,130,50):C(110,170,60));
+  if(env==ENV_SCRAP) for(int k=0;k<40;k++) PX(HN(k,1,sd)%32,HN(k,2,sd)%32,C(220,214,196,160));
   Color gb=MX(C(74,76,82),E.wall,0.35f);
   for(int y=0;y<32;y++) for(int x=0;x<32;x++){
     bool bar = o==1? (x%4==0||y%8==0) : o==0? (y%4==0||x%8==0) : (x%4==0||y%4==0);
@@ -221,7 +258,7 @@ void PaintGrate(int env,int o,int v){
 // ================================================================ wall caps (autotiled) and faces
 void PaintCap(int env,int m){
   const EP& E=EPS[env]; bool N=m&1, Ea=m&2, S=m&4, Wd=m&8; int h=S?12:32;
-  Color base=MX(E.wall,C(8,9,12),0.55f); NZ(0,0,32,h,base,2,m*13+env);
+  const float CAPDK[ENV_COUNT]={0.55f,0.22f,0.5f,0.55f,0.32f,0.55f}; Color base=MX(E.wall,C(8,9,12),CAPDK[env]); NZ(0,0,32,h,base,2,m*13+env);
   int x0=Wd?4:0, x1=Ea?28:32, y0=N?4:0, y1=S?h-3:h;
   Color pl=SH(base,8); RC(x0,y0,x1-x0,y1-y0,pl);
   for(int y=y0;y<y1;y++) for(int x=x0;x<x1;x++) if(HN(x,y,m+env*31)<14) PX(x,y,SH(pl,-6));
@@ -233,8 +270,17 @@ void PaintCap(int env,int m){
   if(Wd){ VL(0,0,h,INK); VL(1,N?1:0,h-(N?1:0),hi); }
   if(Ea){ VL(31,0,h,INK); VL(30,N?1:0,h-(N?1:0),SH(hi,-36)); }
   if(S){ HL(0,h-2,32,SH(hi,8)); HL(0,h-1,32,MX(E.trim,C(255,255,255),0.15f)); if(Wd) PX(0,h-1,INK); if(Ea) PX(31,h-1,INK); }
-  if(env==ENV_CRYO) for(int k=0;k<18;k++){ int x=HN(k,1,m+40)%32, y=HN(k,2,m+40)%h; PX(x,y,C(226,242,255,150)); }
-  if(env==ENV_BIO&&(N||S)) for(int k=0;k<12;k++){ int x=HN(k,1,m+50)%32; PX(x,S?h-3:2,C(80,140,52)); PX(x+1,S?h-3:2,C(56,104,40)); }
+  switch(env){
+  case ENV_HULL: for(int k=0;k<3;k++){ int y=y0+2+HN(k,1,m+60)%std::max(1,y1-y0-3); HL(x0,y,x1-x0,k==1?C(110,30,30,200):C(20,20,24,200)); }
+    if(HN(1,2,m+61)%3==0){ RC(10,y0+2,8,std::min(5,y1-y0-3),C(80,84,90)); DISC(14,y0+4,1.5f,C(30,30,34)); } break;
+  case ENV_CRYO: { int a=x0+2,b=x1-3,c=y0+2,d=y1-3; if(b>a&&d>c){ HL(a,c,b-a+1,C(214,176,86)); HL(a,d,b-a+1,C(214,176,86)); VL(a,c,d-c+1,C(214,176,86)); VL(b,c,d-c+1,C(214,176,86)); } break; }
+  case ENV_BIO: for(int k=0;k<40;k++){ int x=HN(k,1,m+50)%32, y=HN(k,2,m+50)%h; PX(x,y,HN(k,3,m)%2?C(66,120,50):C(48,96,40)); }
+    if(N||S) for(int k=0;k<12;k++){ int x=HN(k,1,m+51)%32; PX(x,S?h-3:2,C(80,140,52)); PX(x+1,S?h-3:2,C(56,104,40)); }
+    if(HN(2,2,m+52)%3==0){ int fx=6+HN(3,3,m)%20, fy=std::min(h-3,3+HN(4,4,m)%8); PX(fx,fy,C(190,120,255)); PX(fx+1,fy,C(160,90,230)); PX(fx,fy+1,C(120,255,170)); } break;
+  case ENV_FOUNDRY: for(int k=0;k<3;k++){ int x=x0+HN(k,1,m+70)%std::max(1,x1-x0-8), y=y0+HN(k,2,m+70)%std::max(1,y1-y0-5); BEV(x,y,8,5,HN(k,3,m)%2?C(118,68,40):C(86,86,84),10,-14); } break;
+  case ENV_SCRAP: for(int k=0;k<30;k++){ int x=HN(k,1,m+80)%32, y=HN(k,2,m+80)%h; PX(x,y,C(214,208,190,180)); } break;
+  case ENV_REACTOR: { int y=(y0+y1)/2; if(vert) VL(15,0,h,C(150,90,255,170)); else HL(x0,y,x1-x0,C(150,90,255,170)); break; }
+  }
 }
 
 void PaintSign(int th,int env){
@@ -253,6 +299,53 @@ void PaintSign(int th,int env){
   default: plate(MX(E.stripe,C(40,40,40),0.15f)); LN(x+3,y+4,x+8,y+4,INK); LN(x+6,y+2,x+8,y+4,INK); LN(x+6,y+6,x+8,y+4,INK); GLYPH(x+10,y+2,Hash(th,env)|0x1111,INK); GLYPH(x+14,y+2,Hash(env,th)|0x0202,INK); break;
   }
   for(int i=0;i<4;i++) HL(x+1+i*4,y+h+2,3,C(0,0,0,70));
+}
+
+void PaintEnvFace(int env,bool b,Color fb,int sd){
+  constexpr int F=12;
+  switch(env){
+  case ENV_HULL:
+    if(!b){ // vertical neon sign + small horizontal one
+      Color n1=NEON(sd), n2=NEON(sd+1); RC(4,F+1,9,17,C(16,14,22)); RCO(5,F+2,7,15,n1); RCO(4,F+1,9,17,AL(n1,90)); GLYPHCOL(6,F+4,5,2,Hash(sd,1),MX(n1,C(255,255,255),0.5f));
+      RC(16,F+3,13,8,C(16,14,22)); RCO(17,F+4,11,6,n2); for(int i=0;i<3;i++) STROKES(18+i*3,F+5,2,4,Hash(sd,i+5),MX(n2,C(255,255,255),0.5f));
+      RC(17,F+12,9,6,C(196,60,64)); STROKES(18,F+13,4,4,Hash(sd,9),C(40,20,24)); STROKES(22,F+13,3,4,Hash(sd,10),C(40,20,24)); }
+    else { // noodle stall: awning, counter, lanterns
+      for(int x=0;x<32;x++) for(int y=F+1;y<F+5;y++) PX(x,y,((x/4)&1)?C(226,220,206):C(196,40,36)); HL(0,F+5,32,C(90,20,18));
+      RC(0,F+10,32,8,C(84,50,40)); HL(0,F+10,32,C(150,128,100)); HL(0,F+11,32,C(110,90,70)); RC(10,F+12,12,5,C(150,36,30)); STROKES(12,F+13,3,3,Hash(sd,2),C(240,210,150)); STROKES(17,F+13,3,3,Hash(sd,3),C(240,210,150));
+      for(int i=0;i<3;i++){ ELL(6+i*10,F+9,2.5f,1.2f,C(232,228,216)); HL(4+i*10,F+8,5,C(200,40,36)); }
+      for(int lx:{3,28}){ VL(lx,F+5,2,C(30,24,20)); ELL(lx+0.5f,F+9,2,2.5f,C(236,50,36)); HL(lx-1,F+7,3,C(40,26,20)); HL(lx-1,F+11,3,C(40,26,20)); PX(lx,F+12,C(240,190,60)); } }
+    break;
+  case ENV_CRYO:
+    if(!b){ RC(10,F+2,12,15,C(238,236,226)); RCO(10,F+2,12,15,C(200,196,184)); HL(9,F+1,14,C(214,176,86)); HL(9,F+2,14,C(170,136,60)); HL(9,F+17,14,C(214,176,86)); HL(9,F+18,14,C(170,136,60));
+      GLYPHCOL(13,F+4,5,2,Hash(sd,4),C(30,32,40)); PX(19,F+15,C(190,40,36)); PX(20,F+15,C(190,40,36)); PX(19,F+14,C(190,40,36)); }
+    else { for(int sx:{4,26}){ RC(sx,F+2,3,15,C(196,200,198)); VL(sx+1,F+3,13,C(220,240,255)); } DISC(16,F+8,6,C(214,176,86)); DISC(16,F+8,4.6f,C(150,204,178)); STROKES(14,F+6,5,5,Hash(sd,6),C(40,70,60)); }
+    break;
+  case ENV_BIO:
+    if(!b){ for(int k=0;k<3;k++){ int vx=4+k*11+HN(k,1,sd)%4; for(int j=0;j<17;j++){ int dx=(int)(sinf(j*0.6f+k)*2); PX(vx+dx,F+j,C(52,104,40)); PX(vx+dx+1,F+j,C(36,76,30));
+        if(j%4==2){ PX(vx+dx-1,F+j,C(96,170,62)); PX(vx+dx-2,F+j-1,C(110,190,70)); } } }
+      for(int k=0;k<3;k++){ int fx=6+HN(k,5,sd)%20, fy=F+8+HN(k,6,sd)%8; ELL(fx,fy,2.5f,1,k%2?C(190,120,255):C(120,255,170)); HL(fx-2,fy+1,5,C(80,60,90)); } }
+    else { LN(6,F,12,F+8,C(40,40,36)); LN(12,F+8,10,F+16,C(40,40,36)); LN(12,F+8,17,F+11,C(40,40,36));
+      int x=24,y=F; for(int s=0;s<6;s++){ int nx=x-1+HN(s,1,sd)%3, ny=y+3; LN(x,y,nx,ny,C(84,62,42)); LN(x+1,y,nx+1,ny,C(70,50,34)); LN(x+2,y,nx+2,ny,C(60,44,30)); x=nx; y=ny; }
+      for(int i=0;i<3;i++){ ELL(7+i*5,F+13-i*2,3,1.2f,C(190,120,255)); HL(4+i*5,F+14-i*2,6,C(100,60,140)); } }
+    break;
+  case ENV_FOUNDRY:
+    if(!b){ HL(8,F+1,16,C(120,92,50)); RC(10,F+2,12,14,C(92,34,124)); VL(11,F+2,14,C(226,180,64)); VL(20,F+2,14,C(226,180,64)); HL(10,F+3,12,C(226,180,64));
+      RC(10,F+16,5,2,C(66,24,90)); RC(17,F+16,5,2,C(66,24,90));
+      Color g=C(226,180,64); VL(15,F+7,6,g); VL(16,F+7,6,g); PX(16,F+6,g); PX(17,F+6,g); LN(14,F+8,12,F+6,g); LN(17,F+8,19,F+6,g); LN(14,F+9,12,F+9,g); LN(17,F+9,19,F+9,g); PX(14,F+13,g); PX(17,F+13,g); }
+    else { BEV(3,F+3,12,8,C(124,72,42),12,-18); BEV(17,F+6,11,9,C(88,88,86),12,-18); BOLT(4,F+4,C(124,72,42)); BOLT(12,F+4,C(124,72,42)); BOLT(18,F+7,C(88,88,86)); BOLT(25,F+13,C(88,88,86));
+      for(int k=0;k<4;k++){ int rx=2+HN(k,1,sd)%28; for(int j=0;j<6;j++) PX(rx,F+8+j,C(140,70,30,150-j*20)); } }
+    break;
+  case ENV_SCRAP:
+    if(!b){ RC(3,F+2,26,16,C(34,34,28)); HL(3,F+1,26,C(80,78,66)); HL(3,F+18,26,C(80,78,66)); ELL(14,F+13,5,4,C(58,54,48)); DISC(17,F+9,2.5f,C(64,60,54)); PX(17,F+9,C(230,230,120)); PX(19,F+9,C(230,230,120));
+      for(int x=4;x<29;x+=3) VL(x,F+2,16,C(130,126,110)); PX(27,F,C(255,230,80)); PX(26,F,C(200,180,60)); }
+    else { STRIPES(0,F+13,32,3,4,C(230,210,60),C(30,28,22));
+      for(int r=0;r<7;r++){ HL(16-4-r/2,F+2+r,8+r,C(44,40,30)); HL(16-4-r/2,F+15-r,8+r,C(44,40,30)); } RING(16,F+8,4.5f,5.8f,C(255,226,70)); STROKES(14,F+6,5,5,Hash(sd,8),C(255,226,70)); }
+    break;
+  case ENV_REACTOR: default:
+    if(!b){ RC(13,F+1,6,17,C(30,26,46)); GLYPHCOL(14,F+2,4,3,Hash(sd,2),C(200,170,255)); RING(6,F+8,3.5f,4.6f,C(170,110,255)); RING(26,F+8,3.5f,4.6f,C(110,160,255)); }
+    else { for(int i=0;i<5;i++) HL(16-i,F+2+i*3,i*2+1,C(110,150,255)); RC(14,F+2,4,15,C(120,160,255)); VL(15,F+2,15,C(200,220,255)); SOFT(16,F+9,10,8,C(130,120,255),50); }
+    break;
+  }
 }
 
 void PaintFace(int env,int fv){
@@ -282,30 +375,24 @@ void PaintFace(int env,int fv){
   case FV_DAMAGE: SOFT(9,F+7,6,4,C(0,0,0),80); LN(5,F+4,12,F+3,SH(fb,24)); SOFT(23,F+9,8,7,C(10,8,6),130);
     RC(20,F+4,5,4,C(6,6,6)); PX(21,F+8,C(200,50,40)); PX(21,F+9,C(200,50,40)); PX(23,F+8,C(210,180,60)); PX(23,F+9,C(210,180,60)); PX(23,F+10,C(210,180,60)); PX(22,F+8,C(60,110,200));
     LN(3,F+12,10,F+9,SH(fb,-30)); LN(10,F+9,13,F+13,SH(fb,-30)); break;
-  case FV_ENV:
-    switch(env){
-    case ENV_HULL: STRIPES(2,F+11,28,4,4,E.stripe,C(26,24,22)); RCO(2,F+11,28,4,C(10,10,10)); BEV(9,F+3,14,5,SH(fb,-4)); break;
-    case ENV_CRYO: RC(0,F,32,4,C(222,240,252,190)); for(int k=0;k<7;k++){ int ix=2+HN(k,1,sd)%28, l=3+HN(k,2,sd)%7; for(int j=0;j<l;j++) PX(ix,F+3+j,C(230,245,255,220-j*20)); PX(ix+1,F+3,C(200,230,250)); }
-      for(int k=0;k<30;k++) PX(HN(k,3,sd)%32,F+4+HN(k,4,sd)%14,C(220,240,255,120)); break;
-    case ENV_BIO: for(int k=0;k<3;k++){ int vx=4+k*11+HN(k,1,sd)%4, y=F; for(int j=0;j<17;j++){ int dx=(int)(sinf(j*0.6f+k)*2); PX(vx+dx,y+j,C(52,104,40)); PX(vx+dx+1,y+j,C(36,76,30));
-        if(j%4==2){ PX(vx+dx-1,y+j,C(96,170,62)); PX(vx+dx-2,y+j-1,C(110,190,70)); } } }
-      for(int x=0;x<32;x++) if(HN(x,9,sd)<600) PX(x,27+HN(x,8,sd)%3,HN(x,7,sd)%2?C(70,130,50):C(46,90,36)); break;
-    case ENV_FOUNDRY: for(int k=0;k<5;k++){ int rx=3+HN(k,1,sd)%26, l=4+HN(k,2,sd)%9; for(int j=0;j<l;j++) PX(rx,F+3+j,C(140,70,30,150-j*10)); }
-      for(int y=20;y<32;y++) HL(0,y,32,C(255,120,40,(y-20)*7)); break;
-    case ENV_SCRAP: BEV(3,F+3,12,8,C(64,112,110),14,-20); BEV(18,F+6,11,9,C(152,94,46),14,-20); BOLT(4,F+4,C(64,112,110)); BOLT(27,F+13,C(152,94,46));
-      for(int x=4;x<28;x++){ int y=F+13+(int)(sinf(x*0.7f)*2); PX(x,y,C(220,60,140)); } break;
-    case ENV_REACTOR: STRIPES(0,F+12,32,4,4,C(200,40,34),C(24,16,18)); RC(13,F+2,6,4,C(40,20,22)); RC(14,F+3,4,2,C(110,30,26)); HL(13,F+2,6,C(90,80,90)); break;
-    } break;
+  case FV_ENV: case FV_ENVB: PaintEnvFace(env,fv==FV_ENVB,fb,sd); break;
   default: PaintSign(fv-FV_SIGN,env); break;
   }
   // environment grime on every face
   switch(env){
-  case ENV_CRYO: for(int k=0;k<14;k++) PX(HN(k,11,sd)%32,F+1+HN(k,12,sd)%2,C(225,242,255,170)); { int ix=HN(5,5,sd)%30; for(int j=0;j<4;j++) PX(ix,F+2+j,C(230,245,255,200-j*40)); } break;
-  case ENV_BIO: for(int x=0;x<32;x++) if(HN(x,21,sd)<330) PX(x,29+HN(x,22,sd)%3,HN(x,23,sd)%2?C(66,124,46):C(44,86,34)); break;
-  case ENV_FOUNDRY: for(int k=0;k<2;k++){ int rx=2+HN(k,31,sd)%28; for(int j=0;j<6;j++) PX(rx,F+4+j,C(130,64,28,120-j*16)); } SOFT(16,31,18,3,C(255,110,30),30); break;
-  case ENV_SCRAP: if(fv%2==0&&fv!=FV_ENV){ Color pc=HN(1,1,sd)%2?C(70,110,108):C(146,96,50); int px=2+HN(2,2,sd)%20; BEV(px,F+12,8,4,pc,12,-18); } break;
-  case ENV_REACTOR: if(fv%2==1) STRIPES(0,29,32,2,4,C(170,36,30),C(22,14,16)); break;
-  default: SOFT(8+HN(1,1,sd)%16,29,8,2,C(0,0,0),50); break;
+  case ENV_HULL: for(int k=0;k<3;k++){ int rx=2+HN(k,31,sd)%28; for(int j=0;j<5+HN(k,32,sd)%6;j++) PX(rx,F+3+j,C(10,8,14,140-j*12)); }
+    if(fv!=FV_ENV&&fv!=FV_ENVB&&HN(3,3,sd)%3==0){ int px=3+HN(4,4,sd)%22; RC(px,F+5,6,8,HN(5,5,sd)%2?C(196,60,64):C(226,214,180)); STROKES(px+1,F+6,4,4,Hash(sd,9),C(40,20,24)); }
+    for(int x=0;x<32;x++){ float t=(x-15.5f)/15.5f; PX(x,F+2+(int)(3*(1-t*t)),C(20,20,24)); } break;
+  case ENV_CRYO: HL(0,F+2,32,C(214,176,86)); HL(0,26,32,C(214,176,86,200)); RC(0,28,32,3,C(150,204,178)); HL(0,28,32,C(190,228,210)); break;
+  case ENV_BIO: for(int x=0;x<32;x++) if(HN(x,21,sd)<420) PX(x,29+HN(x,22,sd)%3,HN(x,23,sd)%2?C(66,124,46):C(44,86,34));
+    for(int k=0;k<2;k++){ int vx=3+HN(k,24,sd)%26; int l=4+HN(k,25,sd)%10; for(int j=0;j<l;j++) PX(vx+(int)(sinf(j*0.7f+k)*1.5f),F+j,C(56,104,44)); }
+    if(HN(6,6,sd)%2){ int fx=4+HN(7,7,sd)%24; PX(fx,27,C(190,120,255)); PX(fx+1,27,C(150,90,220)); PX(fx+3,26,C(120,255,170)); } break;
+  case ENV_FOUNDRY: for(int k=0;k<3;k++){ int rx=2+HN(k,31,sd)%28; for(int j=0;j<7;j++) PX(rx,F+4+j,C(130,64,28,130-j*16)); }
+    if(fv!=FV_ENV&&fv!=FV_ENVB&&HN(2,2,sd)%2){ int px=2+HN(3,3,sd)%20; Color pc=HN(4,4,sd)%2?C(124,72,42):C(90,90,88); BEV(px,F+3+HN(5,5,sd)%6,9,6,pc,12,-18); BOLT(px+1,F+4+HN(5,5,sd)%6,pc); } break;
+  case ENV_SCRAP: RC(0,28,32,3,C(206,200,182)); for(int x=0;x<32;x++) if(HN(x,41,sd)<300) PX(x,27,C(214,208,190,200));
+    if(fv%3==0&&fv!=FV_ENV&&fv!=FV_ENVB) STRIPES(0,25,32,2,4,C(230,210,60),C(30,28,22)); break;
+  case ENV_REACTOR: HL(0,27,32,C(150,90,255,200)); HL(0,26,32,C(90,50,180,120)); break;
+  default: break;
   }
 }
 
@@ -377,11 +464,12 @@ void PaintWater(int env,int v){
   for(int y=0;y<32;y++) for(int x=0;x<32;x++){ float s=sinf(x*0.38f+y*0.95f+v*2)+0.6f*sinf(x*0.13f-y*0.4f+v); PX(x,y,SH(w,(int)(s*4)+HN(x,y,sd)%3-1)); }
   for(int k=0;k<4;k++){ int x=HN(k,1,sd)%26, y=HN(k,2,sd)%30; HL(x,y,3+HN(k,3,sd)%5,SH(w,16)); }
   switch(env){
-  case ENV_CRYO: if(v==0){ int x=4+HN(1,4,sd)%14, y=4+HN(1,5,sd)%14; ELL(x+5,y+4,7,4,C(196,222,238)); ELL(x+5,y+3,6,3,C(222,238,248)); HL(x+1,y+7,8,C(120,160,190)); } else if(v==1){ for(int k=0;k<5;k++){ int x=HN(k,4,sd)%28, y=HN(k,5,sd)%28; RC(x,y,3,2,C(210,232,246)); PX(x,y+2,C(120,160,190)); } } break;
-  case ENV_BIO: for(int k=0;k<22;k++) PX(HN(k,6,sd)%32,HN(k,7,sd)%32,HN(k,8,sd)%2?C(70,110,40):C(96,140,50)); ELL(10+HN(1,9,sd)%12,10+HN(2,9,sd)%12,3,2,C(60,110,44)); break;
+  case ENV_HULL: for(int k=0;k<3;k++){ Color nc=NEON(k+v); int x=3+HN(k,4,sd)%24; for(int y=2+HN(k,5,sd)%8;y<30;y+=2) HL(x+(y/2)%2,y,3,AL(nc,70)); } break;
+  case ENV_CRYO: for(int k=0;k<3;k++){ int x=HN(k,4,sd)%26, y=HN(k,5,sd)%28; HL(x,y,6,C(230,250,245,90)); } if(v==0){ DISC(10+HN(1,6,sd)%12,10+HN(1,7,sd)%12,2.5f,C(240,200,210)); } break;
+  case ENV_BIO: for(int k=0;k<22;k++) PX(HN(k,6,sd)%32,HN(k,7,sd)%32,HN(k,8,sd)%3==0?C(190,120,255):HN(k,8,sd)%2?C(70,110,40):C(96,140,50)); ELL(10+HN(1,9,sd)%12,10+HN(2,9,sd)%12,3,2,C(60,110,44)); break;
   case ENV_FOUNDRY: for(int k=0;k<3;k++){ int x=HN(k,9,sd)%20, y=4+HN(k,10,sd)%24; HL(x,y,8,C(120,60,140,60)); HL(x+2,y+1,8,C(60,140,90,50)); HL(x+4,y+2,6,C(200,130,40,50)); } break;
-  case ENV_SCRAP: RC(18,20,4,3,C(140,60,40)); HL(18,20,4,C(190,100,70)); break;
-  case ENV_REACTOR: SOFT(16,16,10,8,C(255,60,50),26); break;
+  case ENV_SCRAP: SOFT(16,16,12,10,C(200,200,90),40); for(int k=0;k<6;k++) PX(HN(k,9,sd)%32,HN(k,10,sd)%32,C(230,226,140)); break;
+  case ENV_REACTOR: SOFT(16,16,12,10,C(170,110,255),60); for(int k=0;k<5;k++) PX(HN(k,9,sd)%32,HN(k,10,sd)%32,C(220,200,255)); break;
   default: break;
   }
 }
@@ -454,29 +542,29 @@ void PaintEnvDressing(int env,int k){
   int sd=env*17+k*3;
   switch(env){
   case ENV_HULL:
-    if(k==0){ DISC(10,12,3,C(178,174,162)); PX(9,11,C(220,216,204)); LN(8,13,12,11,C(120,118,110)); CYLH(17,19,7,3,C(150,50,40),30); HL(17,22,7,C(0,0,0,70)); PX(23,20,C(200,200,200)); RC(8,22,5,1,C(140,136,124)); PX(13,23,C(140,136,124)); }
-    else if(k==1){ for(int j=0;j<6;j++){ int x=4+HN(j,1,sd)%24, y=4+HN(j,2,sd)%24; RC(x,y,2,2,C(120,124,130)); PX(x,y,C(170,174,180)); PX(x+1,y+1,C(50,52,56)); } }
-    else { SOFT(16,16,9,6,C(10,8,6),70); SCUFFS(32,sd,4); } break;
+    if(k==0){ SOFT(16,18,9,6,C(0,0,0),70); ELL(13,16,5,3,C(232,228,216)); ELL(13,15.5f,4,2,C(200,150,70)); for(int i=0;i<4;i++) PX(11+i,15,C(240,220,150)); LN(15,10,20,17,C(150,100,60)); LN(16,10,21,17,C(170,120,70)); BEV(19,18,7,6,C(236,232,220),12,-20); HL(19,20,7,C(200,40,36)); }
+    else if(k==1){ Puddle(16,16,11,7,sd); }
+    else { ELL(14,16,4,5,C(196,44,34)); HL(10,13,9,C(60,30,24)); HL(10,19,9,C(60,30,24)); PX(14,21,C(240,190,60)); for(int j=0;j<4;j++){ int x=4+HN(j,1,sd)%24, y=4+HN(j,2,sd)%24; RC(x,y,3,2,j%2?C(200,190,170):C(210,80,130)); } } break;
   case ENV_CRYO:
-    if(k==0){ for(int j=0;j<14;j++){ int x=4+HN(j,1,sd)%24, y=4+HN(j,2,sd)%24; Color c=C(224,242,255,200); PX(x,y,c); PX(x-1,y,AL(c,110)); PX(x+1,y,AL(c,110)); PX(x,y-1,AL(c,110)); PX(x,y+1,AL(c,110)); } }
-    else if(k==1){ ELL(16,17,12,8,C(200,226,244,110)); LN(8,14,20,20,C(240,250,255,150)); LN(14,12,18,24,C(240,250,255,120)); }
-    else { SOFT(4,4,16,12,C(230,244,255),150); for(int j=0;j<10;j++) PX(HN(j,1,sd)%14,HN(j,2,sd)%12,C(255,255,255,180)); } break;
+    if(k==0){ DISC(16,16,7,C(214,176,86)); DISC(16,16,5.5f,C(150,204,178)); STROKES(14,14,5,5,Hash(sd,1),C(40,70,60)); }
+    else if(k==1){ SOFT(16,18,7,4,C(0,0,0),50); ELL(16,17,5,3,C(214,176,86)); ELL(16,16,4,2,C(110,90,40)); for(int i=0;i<3;i++) VL(14+i*2,13,2,C(150,120,60)); }
+    else { SOFT(16,16,12,8,C(226,242,255),70); } break;
   case ENV_BIO:
-    if(k==0){ for(int j=0;j<4;j++){ int x=6+HN(j,1,sd)%18, y=8+HN(j,2,sd)%16; for(int b=0;b<5;b++){ PX(x+b-2,y-(b%2)-(b==2?2:0),C(80+b*8,150,58)); PX(x+b-2,y,C(40,80,30)); } } }
-    else if(k==1){ for(int j=0;j<3;j++){ int x=8+HN(j,1,sd)%16, y=10+HN(j,2,sd)%14; VL(x,y,3,C(200,200,170)); ELL(x+0.5f,y,2.5f,1.5f,j%2?C(190,90,160):C(200,170,70)); PX(x,y-1,C(255,230,200)); } }
-    else { for(int y=4;y<28;y++){ int x=10+(int)(sinf(y*0.3f)*4); RC(x,y,4,1,C(110,170,70,90)); PX(x+1,y,C(190,240,140,110)); } } break;
+    if(k==0){ for(int j=0;j<5;j++){ int x=8+HN(j,1,sd)%16, y=8+HN(j,2,sd)%16; VL(x,y,3,C(200,194,214)); ELL(x+0.5f,y,2.5f,1.5f,j%3?C(190,120,255):C(170,100,240)); PX(x,y-1,C(240,220,255)); } }
+    else if(k==1){ int x=0,y=14+HN(1,1,sd)%6; for(int s=0;s<8;s++){ int nx=x+4+HN(s,3,sd)%2, ny=y+HN(s,4,sd)%5-2; LN(x,y,nx,ny,C(84,62,42)); LN(x,y+1,nx,ny+1,C(60,44,30)); LN(x,y-1,nx,ny-1,C(110,84,58)); x=nx; y=ny; } }
+    else { for(int j=0;j<4;j++){ int x=8+HN(j,1,sd)%16, y=10+HN(j,2,sd)%14; VL(x,y,3,C(170,200,170)); ELL(x+0.5f,y,2,1.3f,C(120,255,170)); PX(x,y-1,C(220,255,230)); } } break;
   case ENV_FOUNDRY:
-    if(k==0){ SOFT(16,16,12,9,C(6,4,2),140); SOFT(16,16,6,4,C(40,20,10),80); }
-    else if(k==1){ for(int j=0;j<5;j++){ int x=6+HN(j,1,sd)%20, y=6+HN(j,2,sd)%20; DISC(x,y,1.6f+(j%2),C(50,30,22)); PX(x,y,C(140,60,20)); } }
-    else { for(int j=0;j<10;j++){ int x=4+HN(j,1,sd)%24, y=4+HN(j,2,sd)%24; LN(x,y,x+2,y+1,C(170,160,150,200)); } } break;
+    if(k==0){ SOFT(17,19,10,7,C(0,0,0),90); DISC(16,16,7,C(112,62,36)); RING(16,16,6,7,C(70,36,20)); DISC(16,16,5,C(40,18,10)); DISC(16,16,3.5f,C(255,120,30)); DISC(16,15,2,C(255,220,120)); }
+    else if(k==1){ for(int j=0;j<5;j++){ int x=6+HN(j,1,sd)%16, y=6+HN(j,2,sd)%16; BEV(x,y,5+j%3,3+j%2,j%2?C(124,72,42):C(90,90,88),10,-16); } }
+    else { SOFT(16,16,10,7,C(10,8,6),130); for(int j=0;j<5;j++) PX(8+HN(j,1,sd)%16,8+HN(j,2,sd)%16,C(255,120,40)); } break;
   case ENV_SCRAP:
-    if(k==0){ RC(8,12,5,7,C(170,50,40)); HL(8,12,5,C(210,200,190)); RC(18,18,6,3,C(60,120,170)); PX(18,18,C(220,220,220)); RC(12,22,4,4,C(200,180,60)); }
-    else if(k==1){ BEV(7,9,14,10,C(66,110,108),12,-18); LN(7,19,21,9,C(0,0,0,60)); BOLT(8,10,C(66,110,108)); }
-    else { for(int j=0;j<8;j++){ int x=6+HN(j,1,sd)%20, y=6+HN(j,2,sd)%20; RC(x,y,2,2,C(150,140,120)); PX(x+1,y+1,C(60,56,50)); } } break;
+    if(k==0){ RING(16,16,9,10.5f,C(230,210,60,220)); RING(16,16,6,6.8f,C(230,210,60,160)); for(int i=0;i<6;i++){ float a=i*1.047f; PX(16+(int)(cosf(a)*8),16+(int)(sinf(a)*8),C(255,240,140)); } STROKES(14,14,5,5,Hash(sd,1),C(230,210,60)); }
+    else if(k==1){ SOFT(16,16,12,8,C(222,218,204),130); Crack2(4,16,sd,7,C(70,64,50,230)); }
+    else { RC(8,10,16,12,C(60,58,50)); for(int x=8;x<24;x+=3) VL(x,10,12,C(130,126,110)); HL(8,10,16,C(150,146,130)); HL(8,21,16,C(40,38,32)); RC(20,8,3,2,C(255,230,80)); } break;
   case ENV_REACTOR: default:
-    if(k==0){ for(int i=0;i<3;i++){ LN(6+i*7,22,10+i*7,10,C(200,40,34,200)); LN(7+i*7,22,11+i*7,10,C(200,40,34,200)); } }
-    else if(k==1){ SOFT(16,16,10,8,C(80,200,190),70); SOFT(16,16,5,4,C(160,240,230),70); }
-    else { BEV(9,9,14,14,C(52,52,60),12,-16); RC(11,11,10,10,C(8,8,10)); for(int y=11;y<21;y+=2) HL(11,y,10,C(64,64,72)); } break;
+    if(k==0){ RING(16,16,9,10.2f,C(170,110,255,230)); RING(16,16,6,6.8f,C(110,150,255,200)); STROKES(14,14,5,5,Hash(sd,1),C(200,170,255)); }
+    else if(k==1){ for(int j=0;j<4;j++){ int x=10+HN(j,1,sd)%12, y=10+HN(j,2,sd)%12; for(int r=0;r<5;r++) HL(x-r/2,y+r,1+r/2*2,j%2?C(120,160,255):C(170,120,255)); } SOFT(16,18,8,4,C(150,120,255),60); }
+    else { BEV(9,9,14,14,C(52,50,70),12,-16); RC(11,11,10,10,C(8,6,14)); RING(16,16,3,4,C(170,110,255)); } break;
   }
 }
 
@@ -706,6 +794,7 @@ Slot FloorAt(int x,int y,int rt){
   return FLOOR[env][rt][v][(x&1)+(y&1)*2]; }
 int FaceVariant(int x,int y,int rt){
   if(TT(x,y+1)==T_SPACE) return FV_EXT;
+  { uint32_t e=Hash((uint32_t)x*71u+3u,(uint32_t)y*37u+9u)%100u; if(e<18) return FV_ENV; if(e<32) return FV_ENVB; }
   const uint8_t* w=FW[rt%RT_COUNT]; int sum=0; for(int i=0;i<10;i++) sum+=w[i];
   int r=(int)(Hash((uint32_t)x*13u+5u,(uint32_t)y*29u+11u)%(uint32_t)sum); for(int i=0;i<10;i++){ if(r<w[i]) return i==FV_SIGN?FV_SIGN+rt%RT_COUNT:i; r-=w[i]; } return FV_PLAIN; }
 
@@ -721,6 +810,29 @@ void ScreenLines(float px,float py,float sx,float sy,float sw,int rows,Color col
     if(prop) RP(px,py,sx,sy+i*2,w,1,Fa(c,0.9f)); else R(px,py,sx,sy+i*2,w,1,Fa(c,0.9f)); }
 }
 
+void EnvFaceFX(int x,int y,float px,float py,Color sh,bool b,float t,uint32_t h){
+  int env=EnvI(); if(!Lit(sh)) return; int sd=env*131+(b?FV_ENVB:FV_ENV)*7; constexpr int F=12;
+  switch(env){
+  case ENV_HULL:
+    if(!b){ float on= h%5==0? ((fmodf(t*1.7f+h%13,3.1f)<0.1f)?0.2f:1.f) : 1.f; Color n1=Em(NEON(sd),sh,0.9f), n2=Em(NEON(sd+1),sh,0.9f);
+      R(px,py,5,F+2,7,1,Fa(n1,on)); R(px,py,5,F+16,7,1,Fa(n1,on)); R(px,py,5,F+2,1,15,Fa(n1,on)); R(px,py,11,F+2,1,15,Fa(n1,on));
+      R(px,py,2,F,13,21,Fa(n1,0.12f*on)); R(px,py,17,F+4,11,1,n2); R(px,py,17,F+9,11,1,n2); R(px,py,15,F+2,15,10,Fa(n2,0.1f+0.04f*sinf(t*3+x))); }
+    else { for(int lx:{3,28}){ float a=0.6f+0.2f*sinf(t*2+lx+x); DrawCircleV({px+lx*0.5f+0.25f,py+(F+9)*0.5f},2.2f,Fa(Em(C(255,70,40),sh,0.9f),0.25f*a)); R(px,py,lx-1,F+8,3,3,Fa(Em(C(255,90,50),sh,0.9f),a)); } }
+    break;
+  case ENV_CRYO: if(b) for(int sx:{5,27}) R(px,py,sx,F+3,1,13,Em(C(226,244,255),sh,0.9f)); break;
+  case ENV_BIO: { float a=0.5f+0.5f*sinf(t*1.3f+x*0.7f+y); if(b){ for(int i=0;i<3;i++) R(px,py,5+i*5,F+12-i*2,5,1,Fa(Em(C(200,140,255),sh,0.9f),0.5f+0.5f*a)); }
+    else DrawCircleV({px+8,py+(F+11)*0.5f},5,Fa(Em(C(170,110,255),sh),0.08f*a)); break; }
+  case ENV_SCRAP: if(!b){ R(px,py,26,F,2,1,fmodf(t*0.9f+h%7,1.4f)<0.9f?Em(C(255,230,80),sh,0.9f):Mul(C(80,70,20),sh)); }
+    else { float a=0.5f+0.5f*sinf(t*2.2f+h%9); DrawRing({px+8,py+(F+8)*0.5f+0.25f},2.2f,2.9f,0,360,18,Fa(Em(C(255,226,70),sh,0.9f),0.4f+0.6f*a)); } break;
+  case ENV_REACTOR:
+    if(!b){ float a=0.5f+0.5f*sinf(t*2.4f+x); R(px,py,13,F+1,6,17,Fa(Em(C(170,120,255),sh),0.15f+0.15f*a));
+      float r0=t*90+h%90; DrawRing({px+3,py+(F+8)*0.5f+0.25f},1.6f,2.3f,r0,r0+220,16,Fa(Em(C(190,140,255),sh,0.9f),0.9f)); DrawRing({px+13,py+(F+8)*0.5f+0.25f},1.6f,2.3f,-r0,-r0+220,16,Fa(Em(C(130,170,255),sh,0.9f),0.9f)); }
+    else { float a=0.5f+0.5f*sinf(t*3+x); R(px,py,14,F+2,4,15,Fa(Em(C(160,190,255),sh,0.9f),0.3f+0.4f*a)); }
+    break;
+  default: break;
+  }
+}
+
 void DrawWallFaceFX(int x,int y,float px,float py,Color sh,int fv,int rt,float t){
   const EP& E=EPS[EnvI()]; uint32_t h=Hash((uint32_t)x*3u+1u,(uint32_t)y*7u+3u);
   switch(fv){
@@ -728,10 +840,7 @@ void DrawWallFaceFX(int x,int y,float px,float py,Color sh,int fv,int rt,float t
     Color lc=Em(E.lamp,sh,0.8f); R(px,py,10,15,12,2,Fa(lc,0.3f+0.7f*on)); if(on>0.5f&&Lit(sh)) R(px,py,9,17,14,1,Fa(lc,0.25f)); break; }
   case FV_SCREEN: ScreenLines(px,py,10,16,12,4,ScreenCol(rt),sh,h,t); break;
   case FV_LOCKERS: if(Lit(sh)){ R(px,py,13,16,1,1,Em(C(90,230,100),sh)); R(px,py,27,16,1,1,Em(C(90,230,100),sh)); } break;
-  case FV_ENV:
-    if(EnvI()==ENV_REACTOR){ bool on=fmodf(t*2+h%3*0.3f,1.f)<0.5f; R(px,py,14,15,4,2,on?Em(C(255,60,40),sh,0.9f):Mul(C(90,24,20),sh)); if(on&&Lit(sh)) R(px,py,10,14,12,4,Fa(Em(C(255,60,40),sh),0.18f)); }
-    else if(EnvI()==ENV_FOUNDRY&&Lit(sh)) GradV({px,py+11,16,5},Fa(Em(C(255,110,30),sh),0),Fa(Em(C(255,110,30),sh),0.18f+0.08f*sinf(t*2.3f+x)));
-    break;
+  case FV_ENV: case FV_ENVB: EnvFaceFX(x,y,px,py,sh,fv==FV_ENVB,t,h); break;
   default: break;
   }
 }
@@ -869,11 +978,18 @@ void PXA_Deco(int x,int y,float px,float py,Color sh){
   case DC_CRACKS: BLF(CRACKS[h%2],px,py,sh,h>>3); break;
   case DC_SEAT: { int o=4; if(InB(x,y-1)&&At(x,y-1).p) o=0; else if(InB(x,y+1)&&At(x,y+1).p) o=1; else if(InB(x-1,y)&&At(x-1,y).p) o=2; else if(InB(x+1,y)&&At(x+1,y).p) o=3; BL(SEAT[o],px,py,sh); break; }
   default:
-    if(c.t==T_FLOOR&&!c.p&&h%9==0){ int k=(h>>8)%3; BLF(ENVD[env][k],px,py,sh,h>>5);
+    if(c.t==T_FLOOR&&!c.p&&h%6==0){ int k=(h>>8)%3; bool sym=(env==ENV_FOUNDRY||env==ENV_SCRAP||env==ENV_REACTOR||env==ENV_CRYO)&&k==0; if(sym) BL(ENVD[env][k],px,py,sh); else BLF(ENVD[env][k],px,py,sh,h>>5);
       if(Lit(sh)){
-        if(env==ENV_FOUNDRY&&k==1) for(int e=0;e<3;e++){ float a=0.5f+0.5f*sinf(t*5+e*2.1f+h%9); R(px,py,6+HN(e,1,(int)(h%97))%20,6+HN(e,2,(int)(h%97))%20,1,1,Fa(Em(C(255,150,50),sh,0.9f),a)); }
-        if(env==ENV_REACTOR&&k==2) for(int e=0;e<3;e++){ float ph=fmodf(t*0.6f+e*0.33f+(h%10)*0.1f,1.f); DrawCircleV({px+8+sinf(ph*6+e)*2,py+8-ph*10},1.2f+ph*2.5f,Fa(Mul(C(200,200,210,255),sh),0.35f*(1-ph))); }
-        if(env==ENV_CRYO&&k==0&&fmodf(t*0.9f+h%7,3.f)<0.2f) R(px,py,8+h%16,8+(h>>4)%16,1,1,Em(WHITE,sh));
+        float a=0.5f+0.5f*sinf(t*2.2f+h%17);
+        if(env==ENV_FOUNDRY&&k==0){ float f=0.7f+0.3f*sinf(t*13+h%7); DrawCircleV({px+8,py+8},2.f*f,Fa(Em(C(255,200,90),sh,0.9f),0.9f)); DrawCircleV({px+8,py+8},5.5f,Fa(Em(C(255,120,30),sh),0.15f*f));
+          for(int e=0;e<3;e++){ float ph=fmodf(t*1.2f+e*0.33f+(h%10)*0.1f,1.f); R(px,py,15+sinf(ph*9+e)*3,14-ph*24,1,1,Fa(Em(C(255,170,60),sh,0.9f),1-ph)); } }
+        if(env==ENV_FOUNDRY&&k==2) for(int e=0;e<3;e++){ float b2=0.5f+0.5f*sinf(t*5+e*2.1f+h%9); R(px,py,6+HN(e,1,(int)(h%97))%20,6+HN(e,2,(int)(h%97))%20,1,1,Fa(Em(C(255,150,50),sh,0.9f),b2)); }
+        if(env==ENV_REACTOR&&k==0){ DrawRing({px+8,py+8},4.3f,5.1f,t*60,t*60+250,20,Fa(Em(C(180,130,255),sh,0.9f),0.5f+0.5f*a)); DrawCircleV({px+8,py+8},6,Fa(Em(C(150,100,255),sh),0.08f*a)); }
+        if(env==ENV_REACTOR&&k==2) for(int e=0;e<4;e++){ float ph=fmodf(t*0.7f+e*0.25f+(h%10)*0.1f,1.f); R(px,py,15+sinf(ph*6+e)*4,16-ph*26,1,1,Fa(Em(e%2?C(170,120,255):C(120,170,255),sh,0.9f),1-ph)); }
+        if(env==ENV_SCRAP&&k==0){ DrawRing({px+8,py+8},4.4f,5.2f,0,360,24,Fa(Em(C(255,226,70),sh,0.9f),0.25f+0.5f*a)); }
+        if(env==ENV_BIO&&k!=1) DrawCircleV({px+8,py+8},6,Fa(Em(k==0?C(180,110,255):C(110,255,170),sh),0.1f+0.08f*a));
+        if(env==ENV_HULL&&k==1){ uint32_t q=Hash(h,(uint32_t)(t*2)); if(q%3==0) R(px,py,8+q%16,10+(q>>4)%12,3,1,Fa(Em(NEON(q>>8),sh,0.9f),0.6f)); }
+        if(env==ENV_CRYO&&k==1) for(int e=0;e<3;e++){ float ph=fmodf(t*0.35f+e*0.33f+(h%10)*0.1f,1.f); DrawCircleV({px+8+sinf(ph*5+e)*1.5f,py+7-ph*9},0.6f+ph*1.6f,Fa(Mul(C(230,230,240,255),sh),0.35f*(1-ph))); }
       } }
     break;
   }
@@ -936,3 +1052,18 @@ void PXA_Prop(int x,int y,float px,float py,Color sh){
 }
 
 void PXA_WallTop(int,int,float,float,Color){}
+
+// Overgrowth time pocket overlay for the pixel view: a translucent dome over one tile (world 16x16 at px,py).
+// tz 1 = slow (cold blue, slow ripples), 2 = fast (warm gold, quick flicker). Draw after the tile's floor/deco.
+void PXA_TimePocket(int tz,float px,float py,float t){
+  if(tz<=0) return; bool slow= tz==1; float ph=fmodf(px*0.37f+py*0.71f,6.283f);
+  Color base= slow? C(120,180,255) : C(255,198,80), hi=MX(base,C(255,255,255),0.5f);
+  float fl= slow? 0.5f+0.5f*sinf(t*0.7f+ph) : 0.5f+0.5f*sinf(t*19.f+ph)*sinf(t*7.3f+ph*2);
+  Vector2 c{px+8,py+8};
+  DrawCircleV(c,7.5f,Fa(base,0.10f+0.08f*fl));
+  DrawCircleV({px+6.5f,py+5.5f},3.5f,Fa(hi,0.08f+0.05f*fl));
+  for(int i=0;i<3;i++){ float u=fmodf(t*(slow?0.22f:1.8f)+i/3.f+ph,1.f); float r=0.8f+u*6.4f; DrawRing(c,r,r+0.5f,0,360,28,Fa(hi,0.55f*(1-u))); }
+  DrawRing(c,7.f,7.5f,0,360,32,Fa(base,0.35f+0.25f*fl));
+  for(int i=0;i<5;i++){ float a= slow? i*1.257f+t*0.25f+ph : i*1.257f+t*(5.f+i)+ph; float r=2.f+(i%3)*1.6f; float yy= slow? sinf(t*0.5f+i)*0.6f : 0.f;
+    DrawRectangleRec({c.x+cosf(a)*r-0.25f,c.y+sinf(a)*r*0.8f+yy-0.25f,0.5f,0.5f},Fa(hi,slow?0.8f:0.6f+0.4f*fl)); }
+}

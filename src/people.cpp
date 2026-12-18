@@ -7,72 +7,310 @@
 
 // ---------------------------------------------------------------- body material maps (24x24)
 // . empty  S skin  s skin-shadow  H hair  F fur  E eyes  G glow  W white  K black  C cloth  c cloth-dark
-// A armour  M metal  N dark metal  L leather  B boots  P trousers  Y brass  R blood/red  T bone/tusk
-enum PMap{PM_HUMAN,PM_KHARN,PM_SKRIT,PM_VEL,PM_CHASSIS,PM_GORVAK,PM_REAVER,PM_HUSK,PM_STALKER,PM_COUNT};
+// A armour  M metal  N dark metal  L leather  B boots  P trousers  Y brass/gold  R blood/red  T bone/tusk
+// J jade  j dark jade  X Bloom crystal (glows)  Q moss  q dark moss  D bark  O amber sap (glows)
+enum PMap{PM_HUMAN,PM_KHARN,PM_SKRIT,PM_VEL,PM_CHASSIS,PM_GORVAK,PM_REAVER,PM_HUSK,PM_STALKER,PM_ADEPT,PM_SAP,PM_DRAGON,PM_COUNT};
 static const char* PMAPS[PM_COUNT][24]={
-{ // Driftborn spacer
-"........................","........................","..........HHHH..........",".........HHHHHH.........",
-".........HSSSSH.........",".........SESSES.........",".........SSSSSS.........","..........SKKS..........",
-"...........ss...........","........cCCLLCCc........",".......cCCCLLCCCc.......","......AACCCLLCCCAA......",
-"......AACCCLLCCCAA......","......S.CCCLLCCC.S......","......S.CCCCCCCC.S......","......S.LLLYYLLL.S......",
-"......LL.PPPPPP.LL......",".........PPPPPP.........",".........PPPPPP.........",".........PP..PP.........",
-".........PP..PP.........",".........PP..PP.........","........BBB..BBB........","........................"},
-{ // Kharn void-dwarf
-"........................","........................","........................","........................",
-".........MMMMMM.........","........MMMYYMMM........","........NSSSSSSN........","........SESSSSES........",
-"........SSSssSSS........",".......HHHHHHHHHH.......","......AHHHHHHHHHHA......",".....AAHHHHHHHHHHAA.....",
-".....AACCHHHHHHCCAA.....",".....SSCCCHHHHCCCSS.....",".....SSCCCCHHCCCCSS.....",".....SS.LLLYYLLL.SS.....",
-".....LL.PPPPPPPP.LL.....","........PPPPPPPP........","........PPP..PPP........","........PPP..PPP........",
-".......BBBB..BBBB.......",".......BBBB..BBBB.......","........................","........................"},
-{ // Skrit rat-thrall
-"........................","........................","........................","........FF....FF........",
-".......FSSF..FSSF.......",".......FSSFFFFSSF.......","........FFFFFFFF........","........FEFFFFEF........",
-"........FFFFFFFF........",".........FFSSFF.........","..........FKKF..........",".........YYYYYY.........",
-"........cCCCCCCc........",".......FcCCLLCCcF.......",".......F.CCLLCC.F.......",".......F.LLYYLL.F.......",
-".......SS.PPPP.SS.......",".........PPPPPP.........",".........PP..PP.....FF..",".........PP..PP....F....",
-".........FF..FF...F.....","........FFF..FFFFF......","........................","........................"},
-{ // Vel'Sari chorister
-"...........GG...........","..........HHHH..........",".........HHHHHH.........",".........HSSSSH.........",
-".........SSGGSS.........",".........SESSES.........",".........SSSSSS.........","..........SKKS..........",
-"...........SS...........",".........cCGGCc.........","........cCCGGCCc........",".......MCCCCCCCCM.......",
-".......SCCCCCCCCS.......",".......S.CCCCCC.S.......",".......S.CCYYCC.S.......",".......S.CCCCCC.S.......",
-".......GG.CCCC.GG.......",".........cCCCCc.........",".........cCCCCc.........","........cCCCCCCc........",
-"........cCCCCCCc........","........cCC..CCc........",".........NN..NN.........","........................"},
-{ // Chassis synthetic
-"............M...........","............M...........",".........MMMMMM.........",".........MNNNNM.........",
-".........MEEEEM.........",".........MNNNNM.........",".........MMMMMM.........","..........NKKN..........",
-"...........NN...........",".......MMcCCCCcMM.......","......MMMCCCCCCMMM......","......NMMCCGGCCMMN......",
-"......N.MCCCCCCM.N......","......N.NCCCCCCN.N......","......M.NNNYYNNN.M......",".....MM..MMMMMM..MM.....",
-".........MNNNNM.........",".........MN..NM.........",".........MN..NM.........",".........NN..NN.........",
-".........MN..NM.........","........NMM..MMN........","........NNN..NNN........","........................"},
-{ // Gorvak pit-born
-"........................","........................","..........HHHH..........",".........SSSSSS.........",
-".........SESSES.........",".........SSSSSS.........",".........TSKKST.........","........AAsSSsAA........",
-"......AAAAcCCcAAAA......",".....AAAACCCCCCAAAA.....",".....SSACCCCCCCCASS.....","....SSS.CCCLLCCC.SSS....",
-"....SSS.CCCLLCCC.SSS....","....SSS.CCCCCCCC.SSS....","....SSS.LLLYYLLL.SSS....","....LLL.PPPPPPPP.LLL....",
-"........PPPPPPPP........","........PPPPPPPP........","........PPP..PPP........","........PPP..PPP........",
-"........PPP..PPP........",".......BBBB..BBBB.......",".......BBBB..BBBB.......","........................"},
-{ // Reaver raider
-"........................","...........HH...........","..........HHH...........",".........SSHSS..........",
-".........NGNNGN.........",".........SSSSSS.........",".........SKKKKS.........","..........SSSS..........",
-"........MAcCCcAM........",".......MAACCCCAAM.......","......SAACCLLCCAAS......","......S.CCCLLCCC.S......",
-"......S.CCCLLCCC.S......","......S.cCCCCCCc.S......","......LL.LLYYLL.LLNNN...",".........PPPPPP.........",
-".........PPPPPP.........",".........PP..PP.........",".........PP..PP.........",".........PP..PP.........",
-".........PP..PP.........","........BBB..BBB........","........BBB..BBB........","........................"},
-{ // Husk (Murmur-worn crew)
-"........................","........................","........................","..........HHH...........",
-".........HSSSH..........","........SSESSE..........","........SSSSSS..........","........SKWKWS..........",
-".........SSSS...........","........cCCCCc..........",".......cCCCCCCc.........","......SCCRCCCCCS........",
-".....SS.CCCCRCC.S.......",".....S..CCCCCCC..S......","....SS..cCCcCCc...S.....","........PPPPPPP...SS....",
-"........PPP.PPP.........","........PPP..PP.........",".......PPP...PP.........",".......PP....PP.........",
-".......SS....PP.........","......SSS...BBB.........","........................","........................"},
-{ // Stalker
-"........................","..........SSSS..........",".........SSSSSS.........",".........SSSSSS.........",
-".........SKKKKS.........","..........SSSS..........","........SSSSSSSS........",".......SS.SSSS.SS.......",
-"......SS..SSSS..SS......","......S...SKKS...S......",".....SS...SSSS...SS.....",".....S....SSSS....S.....",
-"....SS....SSSS....SS....","....S....SS..SS....S....","....K....S....S....K....","....K...SS....SS...K....",
-"........S......S........",".......SS......SS.......",".......S........S.......","......SS........SS......",
-"......S..........S......",".....KK..........KK.....","........................","........................"},
+{ // Spireborn: Undertier street jacket, high collar, neon trim
+"........................",
+"........................",
+"..........HHHH..........",
+".........HHHHHH.........",
+".........HSSSSH.........",
+".........SESSES.........",
+".........SSSSSS.........",
+"........cCSKKSCc........",
+"........GcCssCcG........",
+"........cCCLLCCc........",
+".......cCCCLLGCCc.......",
+"......CCCCCLLGCCCC......",
+"......CCCCCLLGCCCC......",
+"......C.CCCLLGCC.C......",
+"......S.CCCCCGCC.S......",
+"......S.LLLYYLLL.S......",
+"......LLcCCCCCCcLL......",
+"........GPPPPPPG........",
+".........PPPPPP.........",
+".........PP..PP.........",
+".........PP..PP.........",
+".........PP..PP.........",
+"........BBB..BBB........",
+"........................"},
+{ // Gwantso squid-dwarf: mantle, ink eyes, brass circlet, tentacle beard
+"........................",
+"........................",
+"..........SSSS..........",
+".........SSsSSS.........",
+"........SSSSSSsS........",
+"........SSSSSSSS........",
+"........YYYGGYYY........",
+"........SKKSSKKS........",
+"........SKKSSKKS........",
+"........sSSSSSSs........",
+".......AHHsHHsHHA.......",
+".....AAHCHHCHHCHAA......",
+".....AACHCHHCHCHAA......",
+".....SSCHCCHCCHCSS......",
+".....SSCCHCHCHCCSS......",
+".....SS.LLLYYLLL.SS.....",
+".....LL.PPPPPPPP.LL.....",
+"........PPPPPPPP........",
+"........PPP..PPP........",
+"........PPP..PPP........",
+".......BBBB..BBBB.......",
+".......BBBB..BBBB.......",
+"........................",
+"........................"},
+{ // Paleborn: escaped rat-thrall with Bloom crystals
+"........................",
+"..........X.............",
+"..........XX..X.........",
+"........FFXX.XFF........",
+".......FSSF..FSSF.......",
+".......FSSFFFFSSF.......",
+"........FFFFFFFF........",
+"........FEFFFFEF........",
+"........FFFFFFFF........",
+".........FFSSFF.........",
+"..........FKKF..........",
+".......XXYYYYYY.........",
+"......XXcCCCCCCc........",
+".......FcCCLLCCcFX......",
+".......F.CCLLCC.F.......",
+".......F.LLYYLL.F.......",
+".......SS.PPPP.SS.......",
+".........PPPPPP.........",
+".........PP..PP.....FF..",
+".........PP..PP....F....",
+".........FF..FF...F.....",
+"........FFF..FFFFF......",
+"........................",
+"........................"},
+{ // Akma half-Elf: long pointed ears, luminous eyes, white robe with gold trim, panel in the wearer's colour
+"........................",
+"..........HHHH..........",
+".........HHHHHH.........",
+"......S..HYYYYH..S......",
+".......SSHSGSSHSS.......",
+".........SESSES.........",
+".........HSSSSH.........",
+".........HSKKSH.........",
+".........H.SS.H.........",
+"........WWYCCYWW........",
+".......WWWWCCWWWW.......",
+".......YWWWCCWWWY.......",
+".......WWWWCCWWWW.......",
+".......W.WWCCWW.W.......",
+".......J.YYYYYY.J.......",
+".......S.WWCCWW.S.......",
+"........WWWCCWWW........",
+"........WWWCCWWW........",
+"........WWWCCWWW........",
+"........WWWCCWWW........",
+"........YYY..YYY........",
+".........WW..WW.........",
+".........YY..YY.........",
+"........................"},
+{ // Castrani: ancestral Imperial armour, sealed face-helm, overgrown with moss and vines
+"........................",
+"...........QQ...........",
+".........QQYMMM.........",
+".........MMMMMQ.........",
+".........YYYYYY.........",
+".........MEMMEM.........",
+".........MMNNMM.........",
+"..........MKKM..........",
+"...........NN...........",
+".......QQcCCCCcMM.......",
+"......MQQCCCCCCMMM......",
+"......NMMCCYYCCMQN......",
+"......Q.MCCCCQCM.N......",
+"......N.NCCQCCCN.Q......",
+"......M.NNQYYNNN.M......",
+".....MM..MMMMMM..MM.....",
+".........MNNNNM.........",
+".........QN..NM.........",
+".........MQ..NM.........",
+".........NN..NQ.........",
+".........MN..NM.........",
+"........NMM..MMN........",
+"........NNN..NNN........",
+"........................"},
+{ // Legionary: crested galea, lorica segmentata, red cape and sash
+"........................",
+"...........RR...........",
+"..........RRRR..........",
+".........MMRRMM.........",
+"........MMMMMMMM........",
+"........YYYYYYYY........",
+"........MSESSESM........",
+"........MSSSSSSM........",
+".........MSKKSM.........",
+".......RAAsSSsAAR.......",
+"......RAAAMMMMAAAR......",
+".....RAAANNNNNNAAAR.....",
+".....RSSMMMMMMMMSSR.....",
+".....RSSNNNNNNNNSSR.....",
+".....RSSMMMMMMMMSSR.....",
+".....RSSRRRRRRRRSSR.....",
+".....RLLCLCLCLCLCLR.....",
+"......R.CCCCCCCC.R......",
+"........SSS..SSS........",
+"........MMS..SMM........",
+"........MMS..SMM........",
+".......LLLL..LLLL.......",
+".......LLLL..LLLL.......",
+"........................"},
+{ // Triad gangster: top-knot, cloth mask with neon stripe, red-and-black street jacket
+"........................",
+"...........HH...........",
+"..........HHHH..........",
+".........HHHHHH.........",
+".........HSSSSH.........",
+".........SESSES.........",
+".........KKKKKK.........",
+".........KGGGGK.........",
+"........NCKKKKCN........",
+"........CCCNNCCC........",
+".......CCCCNNCCCC.......",
+"......CCCCCNNCCCCC......",
+"......S.CCCNNCCC.S......",
+"......S.CCCNNCCC.S......",
+"......K.GNNYYNNG.K......",
+"......S.NNNNNNNN.S......",
+"........GPPPPPPG........",
+".........PPPPPP.........",
+".........PP..PP.........",
+".........PP..PP.........",
+".........PP..PP.........",
+"........BBB..BBB........",
+"........BBB..BBB........",
+"........................"},
+{ // Bloomed: magic-soaked human, crystals bursting out
+"........................",
+"...........X............",
+"..........XX.X..........",
+"..........HXHX..........",
+".........HSSSH..........",
+"........SSESSX..........",
+"........SSSSSS..........",
+"........SKWKWS..........",
+".........SSSS...........",
+".......XXcCCCCc.........",
+"......XXcCCCCCCc........",
+"......SCCRCCCCCSX.......",
+".....SS.CCCCRCC.SX......",
+"...XS..CCCCCCC..S.......",
+"....SS..cCCcCCc...S.....",
+"........PPPPPPP...SS....",
+"........PPP.PPP.........",
+"........PPP..PP.........",
+".......PPP...PP.........",
+".......PP....PP.........",
+".......SS....PP.........",
+"......SSS...BBB.........",
+"........................",
+"........................"},
+{ // Glasshound: sleek eyeless glass beast (side view)
+"........................",
+"........................",
+"........................",
+"........................",
+"........................",
+"........................",
+"..........X..X..........",
+".........XX.XX.X...SS...",
+"X.......SSSSSSSSS.SSSSS.",
+".X....SSSSSSSSSSSSSSSSSS",
+"..XSSSSGSGSGSSSSSSSsSKK.",
+"....SSSGSGSGSSSSS..ss...",
+".....sSSSSSSSSSSs.......",
+".....sSs......sSs.......",
+".....sS........sS.......",
+"....sS.........sS.......",
+"....sS........sS........",
+"...sS.........sS........",
+"...SS.........SS........",
+"........................",
+"........................",
+"........................",
+"........................",
+"........................"},
+{ // Unmade Adept: robed alchemist, crystal crown, floating motes
+"..........X..X..........",
+".........XX.XX.X........",
+"........G.YYYYY.........",
+".........cSSSSc.........",
+".........cGSSGc.........",
+".........cSSSSc.........",
+"....G.....SKKS.....G....",
+".........cCSSCc.........",
+"........cCCCCCCc........",
+".......cCCCYYCCCc.......",
+"......cCCCCYYCCCCc......",
+"......S.CCCYYCCC.S...G..",
+"......G.CCCYYCCC.S......",
+"........CCYYYYCC........",
+"........CCCYYCCC........",
+"...G...cCCCYYCCCc.......",
+".......cCCCYYCCCc.......",
+"......cCCCCYYCCCCc......",
+"......cCCCCYYCCCCc......",
+".....cCCCCCYYCCCCCc.....",
+".....XcCCCCYYCCCCcX.....",
+".....YYYYYYYYYYYYYY.....",
+"........................",
+"........................"},
+{ // Sapspitter: bark-skinned wood-bloom with glowing sap sacs
+"........................",
+"........D.....D.........",
+".........D...D..........",
+"..........DDDQ..........",
+".........DDDDDD.........",
+".........DODDOD.........",
+".........DDDDDD.........",
+".........DKOOKD.........",
+"......OO..DOKD..........",
+".....OOODDDDDDDDQ.......",
+".....OODDDDDDDDDQQ......",
+"......DD.DDDDDD.DD......",
+".....DD..DDODDD..DD.....",
+".....D...DDDDDD...D.....",
+"....DD....DDDD....DD....",
+"....D.....DDDD.....D....",
+"..........DDDD..........",
+".........DD..DD.........",
+".........DD..DD.........",
+"........DD....DD........",
+"........DD....DD........",
+".......DDD....DDD.......",
+"........................",
+"........................"},
+{ // Triad Dragonhead: stolen Akma war-plate, war-crown, red cape
+"........................",
+"........W......W........",
+".........W.YY.W.........",
+".........YYGGYY.........",
+".........HSSSSH.........",
+".........SESSES.........",
+".........SSSSSS.........",
+"..........SKKS..........",
+".......R...SS...R.......",
+"......RWWYWWWWYWWR......",
+".....RWWWWWWWWWWWWR.....",
+".....RYWWWWGGWWWWYR.....",
+".....RSWWWWWWWWWWSR.....",
+".....RS.RRWWWWRR.SR.....",
+".....RY.WWRRRRWW.YR.....",
+".....RY.YYYYYYYY.YR.....",
+"......R.RWRWRWRW.R......",
+".........PPPPPP.........",
+".........PPPPPP.........",
+".........PP..PP.........",
+".........PP..PP.........",
+"........WWW..WWW........",
+"........BBB..BBB........",
+"........................"},
 };
 
 struct Look{ int map; Color skin,hair,eye,glow,cloth; bool mask; };
@@ -95,6 +333,9 @@ static Color MatColor(char m,const Look& L,bool& masked,bool& flat){
     case 'A': return {76,80,92,255}; case 'M': return {152,158,170,255}; case 'N': return {46,50,60,255};
     case 'L': return {116,80,54,255}; case 'B': return {46,42,44,255}; case 'P': return {60,62,72,255};
     case 'Y': return {216,178,66,255}; case 'R': return {150,34,30,255}; case 'T': return {232,220,188,255};
+    case 'J': return {72,168,128,255}; case 'j': return {38,104,82,255}; case 'Q': return {86,134,54,255}; case 'q': return {56,94,38,255};
+    case 'D': return {104,76,52,255};
+    case 'X': flat=true; return {160,236,255,255}; case 'O': flat=true; return {255,180,60,255};
   }
   return {0,0,0,0};
 }
@@ -118,7 +359,7 @@ static void BuildLook(Image& img,int id){
       if(at(x+1,y)=='.') d-=16;
       if(at(x,y+1)=='.') d-=22; else if(at(x,y+1)!=m) d-=10;
       d+=(int)(8-y*0.6f)+(int)((11-x)*0.6f);
-    } else if(m=='E'||m=='G') d=10;
+    } else if(m=='E'||m=='G'||m=='X'||m=='O') d=10;
     Color col= masked? Add({205,205,205,255},(int)(d*1.4f)) : Add(c,d);
     if(masked) col=m=='c'? Add({150,150,150,255},(int)(d*1.4f)) : col;
     ImageDrawPixel(&img,ox+x,ty,col);
@@ -129,33 +370,33 @@ static void BuildLook(Image& img,int id){
 void BuildPeople(){
   auto K=[&](int id,int map,Color skin,Color hair,Color eye,Color glow,Color cloth,bool mask){ LOOKS[id]={map,skin,hair,eye,glow,cloth,mask}; };
   Color none{0,0,0,0};
-  K(LK_DRIFT,PM_HUMAN,{208,154,122,255},{70,48,36,255},{40,52,80,255},none,none,true);
-  K(LK_KHARN,PM_KHARN,{196,132,98,255},{176,82,40,255},{30,30,40,255},none,none,true);
-  K(LK_SKRIT,PM_SKRIT,{214,142,144,255},{122,112,108,255},{230,40,40,255},none,none,true);
-  K(LK_VEL,PM_VEL,{150,170,214,255},{226,232,255,255},{40,20,80,255},{170,120,255,255},none,true);
-  K(LK_CHASSIS,PM_CHASSIS,{150,156,168,255},none,{110,240,255,255},{110,240,255,255},none,true);
-  K(LK_GORVAK,PM_GORVAK,{112,142,88,255},{40,38,36,255},{230,200,60,255},none,none,true);
-  K(LK_THUG,PM_REAVER,{196,140,110,255},{200,40,30,255},none,{255,90,60,255},{150,40,34,255},false);
-  K(LK_GUNNER,PM_REAVER,{170,120,92,255},{30,30,30,255},none,{120,220,255,255},{60,80,120,255},false);
-  K(LK_SCATTER,PM_REAVER,{204,150,118,255},{220,140,40,255},none,{255,200,80,255},{170,96,40,255},false);
-  K(LK_PYRO,PM_REAVER,{150,104,80,255},{50,40,30,255},none,{255,170,40,255},{180,150,50,255},false);
-  K(LK_CHIEF,PM_REAVER,{190,136,104,255},{230,230,230,255},none,{255,60,40,255},{120,24,24,255},false);
-  K(LK_HUSK,PM_HUSK,{128,140,120,255},{60,64,56,255},{200,255,150,255},none,{96,92,70,255},false);
-  K(LK_SPITTER,PM_HUSK,{150,164,80,255},{70,80,40,255},{240,255,120,255},none,{110,100,60,255},false);
-  K(LK_WRETCH,PM_VEL,{110,104,130,255},{70,60,90,255},{255,60,60,255},{255,60,90,255},{50,36,60,255},false);
-  K(LK_STALKER,PM_STALKER,{170,164,176,255},none,none,none,none,false);
-  K(LK_YSOLDE,PM_VEL,{156,176,220,255},{236,240,255,255},{40,20,80,255},{120,200,255,255},{46,64,112,255},false);
-  K(LK_RIVET,PM_CHASSIS,{170,160,120,255},none,{255,190,80,255},{255,190,80,255},{200,140,40,255},false);
-  K(LK_DOC,PM_HUMAN,{200,150,120,255},{170,170,176,255},{40,60,60,255},none,{206,210,214,255},false);
-  K(LK_SQUEAK,PM_SKRIT,{220,150,150,255},{150,120,96,255},{30,20,20,255},none,{110,80,58,255},false);
-  K(LK_BRANNOC,PM_GORVAK,{100,128,96,255},{60,50,40,255},{230,160,60,255},none,{88,98,60,255},false);
-  K(LK_DUNNA,PM_KHARN,{200,140,110,255},{190,190,196,255},{40,30,40,255},none,{120,60,120,255},false);
+  K(LK_DRIFT,PM_HUMAN,{208,154,122,255},{40,34,40,255},{40,52,80,255},{255,70,170,255},none,true);        // Spireborn
+  K(LK_KHARN,PM_KHARN,{82,142,150,255},{60,104,124,255},{12,10,20,255},{110,190,255,255},none,true);         // Gwantso
+  K(LK_SKRIT,PM_SKRIT,{214,142,144,255},{178,172,170,255},{230,40,40,255},{150,236,255,255},none,true);      // Paleborn
+  K(LK_VEL,PM_VEL,{236,230,228,255},{232,236,246,255},{130,255,200,255},{120,240,190,255},none,true);        // Akma
+  K(LK_CHASSIS,PM_CHASSIS,{150,150,132,255},none,{255,190,90,255},{255,190,90,255},none,true);               // Castrani
+  K(LK_GORVAK,PM_GORVAK,{196,142,108,255},{50,40,34,255},{60,50,40,255},none,none,true);                     // Legionary
+  K(LK_THUG,PM_REAVER,{214,170,132,255},{24,22,26,255},none,{255,50,70,255},{168,28,34,255},false);          // Triad Enforcer
+  K(LK_GUNNER,PM_REAVER,{196,150,116,255},{20,20,24,255},none,{255,60,60,255},{40,36,42,255},false);         // Triad Gunner
+  K(LK_SCATTER,PM_REAVER,{220,176,140,255},{30,26,26,255},none,{255,120,60,255},{120,20,26,255},false);      // Triad Shotgunner
+  K(LK_PYRO,PM_REAVER,{180,130,100,255},{40,30,24,255},none,{255,160,50,255},{110,40,28,255},false);         // Lantern Burner
+  K(LK_CHIEF,PM_DRAGON,{206,160,124,255},{20,18,22,255},{40,30,30,255},{130,255,200,255},{160,24,28,255},false); // Triad Dragonhead
+  K(LK_HUSK,PM_HUSK,{150,152,164,255},{60,62,70,255},{170,240,255,255},{150,236,255,255},{96,92,84,255},false); // Bloomed
+  K(LK_SPITTER,PM_SAP,{112,84,58,255},{80,112,50,255},{255,190,60,255},{255,176,50,255},{112,84,58,255},false); // Sapspitter
+  K(LK_WRETCH,PM_ADEPT,{176,170,184,255},{70,60,90,255},{230,200,255,255},{200,150,255,255},{76,44,100,255},false); // Unmade Adept
+  K(LK_STALKER,PM_STALKER,{186,222,238,255},none,none,{140,230,255,255},none,false);                         // Glasshound
+  K(LK_YSOLDE,PM_VEL,{234,228,226,255},{34,38,52,255},{130,255,200,255},{120,240,190,255},{52,128,108,255},false);
+  K(LK_RIVET,PM_CHASSIS,{176,150,104,255},none,{255,190,80,255},{255,190,80,255},{150,110,60,255},false);
+  K(LK_DOC,PM_HUMAN,{200,150,120,255},{170,170,176,255},{40,60,60,255},{90,230,255,255},{206,210,214,255},false);
+  K(LK_SQUEAK,PM_SKRIT,{220,150,150,255},{168,150,136,255},{30,20,20,255},{150,236,255,255},{110,80,58,255},false);
+  K(LK_BRANNOC,PM_GORVAK,{176,124,96,255},{120,110,100,255},{60,50,40,255},none,{110,48,40,255},false);
+  K(LK_DUNNA,PM_KHARN,{96,132,156,255},{150,128,176,255},{12,10,20,255},{255,210,120,255},{120,60,120,255},false);
   Color jump{214,120,40,255};
-  K(LK_SURV0,PM_HUMAN,{180,130,100,255},{40,32,30,255},{50,40,30,255},none,jump,false);
-  K(LK_SURV1,PM_KHARN,{190,128,96,255},{90,60,40,255},{30,30,40,255},none,jump,false);
-  K(LK_SURV2,PM_SKRIT,{214,142,144,255},{90,84,80,255},{30,20,20,255},none,jump,false);
-  K(LK_SURV3,PM_VEL,{140,160,206,255},{210,220,240,255},{40,20,80,255},{150,140,255,255},jump,false);
-  K(LK_SURV4,PM_GORVAK,{120,146,96,255},{40,38,36,255},{220,190,60,255},none,jump,false);
+  K(LK_SURV0,PM_HUMAN,{180,130,100,255},{40,32,30,255},{50,40,30,255},{90,230,255,255},jump,false);
+  K(LK_SURV1,PM_KHARN,{86,140,148,255},{60,100,118,255},{12,10,20,255},{110,190,255,255},jump,false);
+  K(LK_SURV2,PM_SKRIT,{214,142,144,255},{170,162,158,255},{30,20,20,255},{150,236,255,255},jump,false);
+  K(LK_SURV3,PM_VEL,{230,226,224,255},{220,226,236,255},{130,255,200,255},{120,240,190,255},jump,false);
+  K(LK_SURV4,PM_GORVAK,{190,136,104,255},{60,46,36,255},{60,50,40,255},none,jump,false);
   Image img=GenImageColor(LK_COUNT*PS,PS*2,BLANK);
   for(int i=0;i<LK_COUNT;i++) BuildLook(img,i);
   PTEX=LoadTextureFromImage(img); SetTextureFilter(PTEX,TEXTURE_FILTER_POINT); UnloadImage(img);
@@ -215,18 +456,18 @@ struct PDef{ int kind; int role; Color skin,hair,eye,glow,cloth,cloth2,bg; uint3
 PDef MakeDef(int npc,uint32_t seed){
   PDef d{}; d.seed=seed+npc*7919;
   switch(npc){
-    case NPC_YSOLDE: d={3,RO_PILOT,{156,176,220,255},{236,240,255,255},{40,24,90,255},{120,200,255,255},{46,64,112,255},{200,210,230,255},{14,22,40,255},d.seed}; break;
-    case NPC_RIVET: d={4,RO_MECH,{176,166,126,255},{0,0,0,0},{255,190,80,255},{255,190,80,255},{200,140,40,255},{60,60,64,255},{30,22,12,255},d.seed}; break;
-    case NPC_DOC: d={0,RO_DOC,{204,152,122,255},{176,176,182,255},{50,80,80,255},{0,0,0,0},{214,218,222,255},{70,120,140,255},{12,30,26,255},d.seed}; break;
-    case NPC_SQUEAK: d={2,RO_RAT,{150,124,104,255},{150,124,104,255},{24,16,16,255},{0,0,0,0},{110,80,58,255},{150,60,40,255},{30,20,16,255},d.seed}; break;
-    case NPC_BRANNOC: d={5,RO_QM,{104,134,98,255},{50,44,36,255},{230,160,60,255},{0,0,0,0},{88,98,60,255},{116,80,54,255},{24,26,16,255},d.seed}; break;
-    case NPC_DUNNA: d={1,RO_TRADER,{204,142,112,255},{196,196,204,255},{40,30,40,255},{255,210,120,255},{120,60,120,255},{200,150,60,255},{30,14,30,255},d.seed}; break;
+    case NPC_YSOLDE: d={3,RO_PILOT,{234,228,226,255},{34,38,52,255},{60,210,160,255},{120,240,190,255},{222,224,218,255},{52,128,108,255},{10,30,28,255},d.seed}; break;
+    case NPC_RIVET: d={4,RO_MECH,{176,150,104,255},{0,0,0,0},{255,190,80,255},{255,190,80,255},{150,140,112,255},{60,60,64,255},{16,26,14,255},d.seed}; break;
+    case NPC_DOC: d={0,RO_DOC,{204,152,122,255},{176,176,182,255},{50,80,80,255},{90,230,255,255},{214,218,222,255},{70,120,140,255},{12,30,26,255},d.seed}; break;
+    case NPC_SQUEAK: d={2,RO_RAT,{176,160,148,255},{176,160,148,255},{24,16,16,255},{150,236,255,255},{110,80,58,255},{150,60,40,255},{30,20,16,255},d.seed}; break;
+    case NPC_BRANNOC: d={5,RO_QM,{184,130,100,255},{120,112,104,255},{60,50,40,255},{0,0,0,0},{170,174,182,255},{168,30,32,255},{30,16,40,255},d.seed}; break;
+    case NPC_DUNNA: d={1,RO_TRADER,{96,138,160,255},{156,130,184,255},{12,10,20,255},{255,210,120,255},{120,60,120,255},{200,150,60,255},{30,14,30,255},d.seed}; break;
     default: { static const int kinds[5]={0,1,2,3,5}; int k=kinds[seed%5];
-      static const Color skins[5]={{186,134,104,255},{196,132,100,255},{130,118,110,255},{146,164,208,255},{118,144,94,255}};
-      static const Color hairs[5]={{50,36,30,255},{110,70,40,255},{130,118,110,255},{214,222,244,255},{40,38,36,255}};
+      static const Color skins[5]={{186,134,104,255},{84,140,148,255},{176,164,156,255},{232,226,224,255},{190,136,104,255}};
+      static const Color hairs[5]={{50,36,30,255},{60,104,124,255},{176,164,156,255},{220,226,236,255},{60,46,36,255}};
       int s=(int)(seed%5);
       d={k,RO_SURV,skins[s],hairs[s],{60,50,40,255},{150,140,255,255},{214,120,40,255},{90,90,96,255},{28,20,14,255},d.seed};
-      if(k==3) d.eye={40,24,90,255}; if(k==2) d.eye={20,14,14,255};
+      if(k==3){ d.eye={60,210,160,255}; d.glow={120,240,190,255}; } if(k==2){ d.eye={20,14,14,255}; d.glow={150,236,255,255}; } if(k==1) d.eye={12,10,20,255}; if(k==5) d.eye={60,50,40,255}; if(k==0) d.glow={255,70,170,255};
     }
   }
   return d;
@@ -250,19 +491,28 @@ void DrawBody(Canvas& B,const PDef& d,float t){
       B.set(x,y,Lit(base,Sphere(nx*0.9f,ny),x,y));
     } }
   auto px=[&](int x,int y,Color c,float k=0.8f){ B.set(x,y,Lit(c,k,x,y)); };
+  if(d.kind==0) for(int y=27;y<35;y++) for(int x=0;x<PW;x++){ float dx=fabsf(x+0.5f-24); float in=nw-0.5f+(y-27)*0.35f; // high street collar
+    if(dx>in&&dx<in+2.6f){ px(x,y,d.cloth2.a?d.cloth2:Mul(d.cloth,0.7f),dx<in+1.3f?0.45f:0.8f); if(y==27&&d.glow.a) B.set(x,y,d.glow); } }
+  auto crys=[&](int x,int y,int h){ for(int i=0;i<h;i++){ B.set(x,y-i,MixC({120,220,250,255},WHITE,i*0.12f)); if(i<h-1) B.set(x+1,y-i,{90,180,220,255}); } };
   switch(d.role){
     case RO_PILOT: for(int i=0;i<4;i++){ px(9+i,39,{220,180,70,255},0.9f); px(35+i,39,{220,180,70,255},0.9f); }
       for(int y=41;y<44;y++) for(int x=30;x<33;x++) B.set(x,y,MixC(d.glow,WHITE,0.2f*(0.5f+0.5f*sinf(t*3)))); break;
-    case RO_MECH: for(int y=40;y<43;y++) for(int x=2;x<46;x++) if(B.has(x,y)) px(x,y,((x+y)/2)%2?Color{220,180,50,255}:Color{30,30,30,255},0.7f);
-      for(int y=35;y<48;y+=4) for(int x=4;x<44;x++) if(B.has(x,y)&&fabsf(x-24.f)>5) px(x,y,{90,70,30,255},0.5f);
+    case RO_MECH: for(int y=35;y<48;y+=4) for(int x=4;x<44;x++) if(B.has(x,y)&&fabsf(x-24.f)>5) px(x,y,{150,110,56,255},0.6f);       // lorica plates, bronze edges
+      for(int i=0;i<40;i++){ int x=(int)(4+H(d.seed,i+300)*40), y=(int)(33+H(d.seed,i+340)*14); float m=fabsf(x-12.f)+fabsf(y-37.f)*1.5f; if(B.has(x,y)&&(m<9||(x>34&&y<38))) px(x,y,i%3?Color{86,134,54,255}:Color{56,94,38,255},0.6f+0.3f*H(d.seed,i)); } // moss
+      for(int i=0;i<22;i++){ int x=30+i/2, y=46-i; if(B.has(x,y)) px(x,y,{64,104,44,255},0.7f); if(i%5==2&&B.has(x+1,y)) px(x+1,y,{110,160,62,255},0.9f); } // vine
       { float g=0.5f+0.5f*sinf(t*4); for(int y=44;y<48;y++) for(int x=22;x<27;x++) B.set(x,y,MixC(d.glow,WHITE,g*0.5f)); } break;
     case RO_DOC: for(int y=40;y<46;y++) for(int x=31;x<36;x++) if((x==33)||(y==42||y==43)) B.set(x,y,{190,40,40,255});
       for(int i=0;i<14;i++){ float a=3.14f*i/13; int x=(int)(24+cosf(a)*8), y=(int)(33+sinf(a)*6); B.set(x,y,{40,44,50,255}); }
       B.set(17,39,{150,156,170,255}); B.set(17,40,{150,156,170,255}); break;
-    case RO_RAT: for(int x=19;x<29;x++){ B.set(x,35,{220,180,60,255}); B.set(x,36,{150,110,40,255}); } B.set(24,37,{230,200,100,255}); B.set(24,38,{180,140,60,255});
+    case RO_RAT: crys(8,36,4); crys(11,35,3); crys(38,37,3);
+      for(int x=19;x<29;x++){ B.set(x,35,{220,180,60,255}); B.set(x,36,{150,110,40,255}); } B.set(24,37,{230,200,100,255}); B.set(24,38,{180,140,60,255});
       for(int y=41;y<45;y++) for(int x=12;x<16;x++) px(x,y,d.cloth2,0.7f); for(int y=43;y<47;y++) for(int x=32;x<36;x++) px(x,y,{70,90,110,255},0.6f); break;
-    case RO_QM: for(int s=-1;s<=1;s+=2) for(int y=33;y<44;y++) for(int x=0;x<PW;x++){ float ex=(x+0.5f-(24+s*16))/7.f, ey=(y+0.5f-38)/4.5f; if(ex*ex+ey*ey<=1) B.set(x,y,Lit({82,86,98,255},Sphere(ex,ey),x,y)); }
-      for(int i=0;i<16;i++){ int x=12+i*1.6f, y=36+i*0.8f; px(x,y,{116,80,54,255},0.7f); px(x,y+1,{116,80,54,255},0.5f); if(i%3==0) px(x,y-1,{220,180,70,255},0.9f); } break;
+    case RO_QM: for(int y=38;y<48;y+=3) for(int x=0;x<PW;x++) if(B.has(x,y)&&fabsf(x-24.f)<17) px(x,y,{110,114,124,255},0.5f);           // lorica bands
+      for(int y=32;y<48;y++) for(int x=0;x<PW;x++){ float dx=fabsf(x+0.5f-24); if(B.has(x,y)&&dx>19) px(x,y,d.cloth2,0.4f+0.3f*(x<24)); }  // red cape at the edges
+      for(int s=-1;s<=1;s+=2) for(int l=2;l>=0;l--) for(int y=31;y<44;y++) for(int x=0;x<PW;x++){ float ex=(x+0.5f-(24+s*(14+l*2.5f)))/(7.f-l*0.6f), ey=(y+0.5f-(35+l*2.6f))/(3.6f-l*0.3f);
+        if(ex*ex+ey*ey<=1) B.set(x,y,Lit(l%2?Color{150,154,164,255}:Color{186,190,198,255},Sphere(ex,ey),x,y)); }                 // segmented pauldrons
+      for(int x=10;x<38;x++) for(int y=44;y<46;y++) if(B.has(x,y)) px(x,y,d.cloth2,0.75f-0.2f*(y-44));                      // red sash
+      px(24,44,{220,180,70,255},0.9f); break;
     case RO_TRADER: for(int y=34;y<42;y++) for(int x=0;x<PW;x++) if(B.has(x,y)&&fabsf(x-24.f)>4) px(x,y,{150,70,40,255},Sphere((x-24)/22.f,-0.3f));
       for(int i=0;i<9;i++){ float a=0.5f+2.14f*i/8; B.set((int)(24+cosf(a)*9),(int)(36+sinf(a)*5),i%2?Color{240,200,90,255}:Color{80,200,190,255}); } break;
     case RO_SURV: for(int i=0;i<10;i++){ int x=(int)(6+H(d.seed,i)*36), y=(int)(37+H(d.seed,i+40)*10); if(B.has(x,y)) B.set(x,y,i<3?Color{110,24,24,255}:Color{60,40,24,255}); }
@@ -272,7 +522,7 @@ void DrawBody(Canvas& B,const PDef& d,float t){
 }
 
 void DrawHead(Canvas& Hc,const PDef& d,float t,bool talking){
-  const float RX[6]={7.6f,9.0f,7.6f,6.8f,8.6f,9.6f}, RY[6]={9.6f,8.6f,8.2f,11.f,9.6f,9.f}, CY[6]={20.f,21.f,22.f,19.f,20.f,21.f};
+  const float RX[6]={7.6f,9.4f,7.6f,6.8f,8.6f,8.0f}, RY[6]={9.6f,10.6f,8.2f,11.f,9.6f,9.6f}, CY[6]={20.f,19.f,22.f,19.f,20.f,21.f};
   int k=d.kind; float cx=24, cy=CY[k], rx=RX[k], ry=RY[k];
   float blinkT=fmodf(t+H(d.seed)*5,4.2f+H(d.seed,1)); bool blink=blinkT<0.14f;
   int look= (int)floorf(H(d.seed,(uint32_t)(t/2.7f))*3)-1;
@@ -284,7 +534,11 @@ void DrawHead(Canvas& Hc,const PDef& d,float t,bool talking){
     return ex*ex+ey*ey<=1; };
   auto litAt=[&](int x,int y,Color c,float bias=0){ float ex=(x+0.5f-cx)/rx, ey=(y+0.5f-cy)/ry; Hc.set(x,y,Lit(c,std::min(1.f,Sphere(ex*0.95f,ey*0.95f)+bias),x,y)); };
   // ears (behind head)
-  if(k==0||k==1||k==3||k==5) for(int s=-1;s<=1;s+=2) for(int y=0;y<PW;y++) for(int x=0;x<PW;x++){
+    if(k==3) for(int s=-1;s<=1;s+=2) for(int y=0;y<PW;y++) for(int x=0;x<PW;x++){ // long pointed half-Elf ears
+    float bx=cx+s*(rx-0.5f), by=cy+0.5f, tx=cx+s*(rx+8.5f), ty=cy-8.f; float ax=tx-bx, ay=ty-by, L=sqrtf(ax*ax+ay*ay); ax/=L; ay/=L;
+    float qx=x+0.5f-bx, qy=y+0.5f-by; float u=(qx*ax+qy*ay)/L, v=fabsf(-qx*ay+qy*ax); if(u<0||u>1) continue; float hw=2.6f*(1-u)+0.3f;
+    if(v<hw) Hc.set(x,y,Lit(v<hw*0.45f&&u<0.7f?Mul(d.skin,0.8f):d.skin,0.35f+0.35f*(s<0)+0.2f*(1-u),x,y)); }
+  if(k==0) for(int s=-1;s<=1;s+=2) for(int y=0;y<PW;y++) for(int x=0;x<PW;x++){
     float ecx=cx+s*(rx+0.3f), ecy=cy+1, erx=1.8f, ery=2.8f; if(k==5){ ecx=cx+s*(rx+1); ecy=cy-1; ery=2.f; } if(k==3){ ery=3.5f; erx=1.4f; ecy=cy-1; }
     float ex=(x+0.5f-ecx)/erx, ey=(y+0.5f-ecy)/ery; if(k==5&&y<ecy) ex*=1+(ecy-y)*0.25f;
     if(ex*ex+ey*ey<=1) Hc.set(x,y,Lit(d.skin,0.35f+0.3f*(s<0),x,y)); }
@@ -299,12 +553,13 @@ void DrawHead(Canvas& Hc,const PDef& d,float t,bool talking){
         float line= d.role==RO_DOC? -0.5f+0.06f*sinf(x*1.7f) : -0.32f+0.14f*H(d.seed,x);
         if(ey<line||(fabsf(ex)>0.86f&&ey<0.05f)) litAt(x,y,d.hair,0.05f); }
       if(d.role==RO_SURV) for(int i=0;i<6;i++){ int x=(int)(cx-6+i*2.3f); Hc.set(x,(int)(cy-ry),Lit(d.hair,0.7f,x,0)); } break;
-    case 1: for(int y=0;y<PW;y++) for(int x=0;x<PW;x++) if(inHead((float)x,(float)y)){ float ey=(y+0.5f-cy)/ry; if(ey<-0.2f) litAt(x,y,d.role==RO_TRADER?Color{120,60,120,255}:Color{150,156,170,255},0.1f); if(fabsf(ey+0.2f)<0.08f) Hc.set(x,y,{40,36,44,255}); }
-      if(d.role==RO_TRADER){ for(int i=0;i<7;i++) Hc.set((int)(cx-6+i*2),(int)(cy-ry*0.55f),i%2?Color{240,200,90,255}:Color{80,200,190,255}); }
-      else { float fl=0.75f+0.25f*sinf(t*13)*sinf(t*7); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) Hc.set((int)cx+x,(int)(cy-ry*0.65f)+y,MixC({255,200,90,255},WHITE,fl*0.6f)); }
-      for(int y=(int)cy+2;y<PW;y++) for(int x=0;x<PW;x++){ float ex=(x+0.5f-cx)/(rx+2.5f), ey=(y+0.5f-(cy+3))/(ry+4.f);
-        if(ex*ex+ey*ey<=1&&y<cy+ry+7){ Color bc=((x+(int)(y*0.3f))%3==0)?Mul(d.hair,0.8f):d.hair; litAt(x,y,bc,0.1f); } }
-      for(int x=(int)cx-4;x<=(int)cx+4;x++) litAt(x,(int)cy+4,d.hair,0.3f);
+    case 1: // Gwantso: mantle spots, brass circlet with an anti-magic lens (trader: head-wrap above it)
+      for(int i=0;i<6;i++){ int x=(int)(cx-6+H(d.seed,i+50)*12), y=(int)(cy-ry+2+H(d.seed,i+60)*5); if(inHead((float)x,(float)y)){ litAt(x,y,Mul(d.skin,0.72f)); litAt(x+1,y,Mul(d.skin,0.72f)); } }
+      for(int y=0;y<PW;y++) for(int x=0;x<PW;x++) if(inHead((float)x,(float)y)){ float ey=(y+0.5f-cy)/ry;
+        if(d.role==RO_TRADER&&ey<-0.45f) litAt(x,y,{120,60,120,255},0.1f);
+        if(fabsf(ey+0.33f)<0.07f) litAt(x,y,{200,160,70,255},0.15f); }
+      if(d.role==RO_TRADER){ for(int i=0;i<7;i++) Hc.set((int)(cx-6+i*2),(int)(cy-ry*0.62f),i%2?Color{240,200,90,255}:Color{80,200,190,255}); }
+      else { float fl=0.75f+0.25f*sinf(t*3); for(int y=-1;y<=0;y++) for(int x=-1;x<=0;x++) Hc.set((int)cx+x,(int)(cy-ry*0.33f)+y,MixC({110,190,255,255},WHITE,fl*0.4f)); }
       break;
     case 2: for(int y=0;y<PW;y++) for(int x=0;x<PW;x++){ float ex=(x+0.5f-cx)/4.6f, ey=(y+0.5f-(cy+4.5f))/3.4f; if(ex*ex+ey*ey<=1) litAt(x,y,MixC(d.skin,WHITE,0.28f),0.1f); }
       break;
@@ -315,13 +570,25 @@ void DrawHead(Canvas& Hc,const PDef& d,float t,bool talking){
         bool top= !in&&ex*ex+ey*ey<=1.f&&y<cy;
         if(cap||fall||top){ float strand=((x*7+y/3)%5==0)?-0.25f:0.f; Hc.set(x,y,Lit(d.hair,std::max(0.f,std::min(1.f,0.55f+0.35f*(x<cx)+strand-(y-cy)*0.02f)),x,y)); } }
       break;
-    case 4: for(int y=0;y<PW;y++) for(int x=0;x<PW;x++) if(inHead((float)x,(float)y)){ float ey=(y+0.5f-cy)/ry; if(fabsf(ey+0.55f)<0.06f||x==(int)cx) litAt(x,y,Mul(d.skin,0.7f)); }
-      for(int s=-1;s<=1;s+=2) for(int j=-1;j<=1;j+=2) Hc.set((int)(cx+s*(rx-2)),(int)(cy+j*(ry-2.5f)),{230,230,220,255});
-      for(int i=0;i<7;i++) Hc.set((int)cx+4+i/3,(int)(cy-ry)-i,{130,134,146,255});
-      Hc.set((int)cx+6,(int)(cy-ry)-7,fmodf(t,1.1f)<0.3f?Color{255,80,60,255}:Color{90,30,30,255}); break;
-    case 5: for(int y=0;y<PW;y++) for(int x=0;x<PW;x++) if(inHead((float)x,(float)y)){ float ex=(x+0.5f-cx)/rx, ey=(y+0.5f-cy)/ry; if(ey<-0.72f&&fabsf(ex)<0.35f) litAt(x,y,d.hair); }
-      for(int x=(int)(cx-rx*0.8f);x<=(int)(cx+rx*0.8f);x++){ litAt(x,(int)cy-3,Mul(d.skin,0.8f)); litAt(x,(int)cy-2,Mul(d.skin,0.62f),-0.2f); }
-      for(int i=0;i<6;i++) Hc.set((int)cx-6+i,(int)cy-5+i,MixC(d.skin,{230,190,180,255},0.5f)); break;
+    case 4: // Castrani: Imperial face-helm, bronze brow band, crest ridge, moss and a creeping vine
+      for(int y=0;y<PW;y++) for(int x=0;x<PW;x++) if(inHead((float)x,(float)y)){ float ey=(y+0.5f-cy)/ry; if(fabsf(ey+0.45f)<0.07f) litAt(x,y,{170,128,70,255},0.1f); else if(x==(int)cx&&ey<-0.5f) litAt(x,y,Mul(d.skin,1.15f),0.2f); }
+      for(int y=(int)(cy-ry)-2;y<(int)(cy-ry)+2;y++) for(int x=(int)cx-1;x<=(int)cx;x++) litAt(x,y,{170,128,70,255},0.2f);
+      for(int i=0;i<46;i++){ float a=H(d.seed,i+700)*3.2f, r=H(d.seed,i+760)*4.5f; int x=(int)(cx-3+cosf(a)*r*1.4f), y=(int)(cy-ry+1+sinf(a)*r*0.6f); if(i>30){ x=(int)(cx+rx-2-H(d.seed,i)*3); y=(int)(cy-2+H(d.seed,i+9)*8); }
+        if(inHead((float)x,(float)y)||y<cy-ry+2) Hc.set(x,y,Lit(i%3?Color{86,134,54,255}:Color{56,94,38,255},0.4f+0.5f*H(d.seed,i+800),x,y)); }
+      for(int i=0;i<16;i++){ int x=(int)(cx-rx+1+i*0.35f), y=(int)(cy+6-i); Hc.set(x,y,{64,104,44,255}); if(i%5==1) Hc.set(x-1,y,{110,160,62,255}); }
+      Hc.set((int)(cx-rx+5),(int)(cy-5),{226,150,255,255});
+      break;
+    case 5: { // Legionary: steel galea with brass brow band, cheek guards and a red crest
+      Color st={176,180,190,255};
+      for(int y=0;y<PW;y++) for(int x=0;x<PW;x++){ float ex=(x+0.5f-cx)/rx, ey=(y+0.5f-cy)/ry; bool in=inHead((float)x,(float)y);
+        float gx=(x+0.5f-cx)/(rx+1.2f), gy=(y+0.5f-cy)/(ry+1.2f); bool shell= gx*gx+gy*gy<=1;
+        if(shell&&ey<-0.3f) Hc.set(x,y,Lit(st,Sphere(gx,gy),x,y));
+        if(shell&&fabsf(ey+0.33f)<0.08f) Hc.set(x,y,Lit({214,176,70,255},Sphere(gx,gy)+0.1f,x,y));
+        if(shell&&!in&&ey>=-0.3f&&ey<0.5f) Hc.set(x,y,Lit(st,0.5f,x,y));
+        if(in&&fabsf(ex)>0.78f&&ey>-0.3f&&ey<0.55f) litAt(x,y,st,-0.1f); }
+      for(int y=0;y<PW;y++) for(int x=0;x<PW;x++){ float ex=(x+0.5f-cx)/5.5f, ey=(y+0.5f-(cy-ry-1.5f))/4.f; if(ex*ex+ey*ey<=1&&y<cy-ry+1){ bool br=((x+(int)(t*2))%2)==0; Hc.set(x,y,Lit(br?Color{180,34,34,255}:Color{140,24,26,255},0.35f+0.5f*(1-ey),x,y)); } }
+      for(int i=0;i<5;i++) Hc.set((int)cx-2+i,(int)cy+6,MixC(d.skin,d.hair,0.5f));
+      } break;
   }
   // ---- eyes
   int ey= k==5? (int)cy-1 : (k==3? (int)cy+1 : (int)cy);
@@ -331,34 +598,41 @@ void DrawHead(Canvas& Hc,const PDef& d,float t,bool talking){
     if(blink) for(int x=(int)(cx-rx+2);x<=(int)(cx+rx-2);x++) Hc.set(x,ey-1,Mul(d.eye,0.3f));
   } else for(int s=-1;s<=1;s+=2){
     int ex0= (int)cx+(s<0?-5:2);
-    if(blink){ for(int i=0;i<3;i++) Hc.set(ex0+i,ey,Mul(d.skin,0.55f)); continue; }
+    if(blink){ for(int i=(k==1?-1:0);i<(k==1?4:3);i++) Hc.set(ex0+i,ey,Mul(d.skin,0.55f)); continue; }
+    if(k==1){ for(int yy=-2;yy<=1;yy++) for(int i=-1;i<=3;i++) if(!((yy==-2||yy==1)&&(i==-1||i==3))) Hc.set(ex0+i,ey+yy,{12,10,20,255}); Hc.set(ex0+(s<0?0:1)+(look>0),ey-1,{230,240,255,255}); continue; }
     if(k==2){ Hc.set(ex0+1,ey,d.eye); Hc.set(ex0+2,ey,d.eye); Hc.set(ex0+1,ey-1,d.eye); Hc.set(ex0+2,ey-1,d.eye); Hc.set(ex0+1+(look>0),ey-1,WHITE); continue; }
     if(k==3){ for(int i=0;i<3;i++){ Hc.set(ex0+i,ey,d.eye); Hc.set(ex0+i,ey-1,Mul(d.eye,1.3f)); } Hc.set(ex0+1+look,ey-1,MixC(d.glow,WHITE,0.4f)); continue; }
     for(int i=0;i<3;i++) Hc.set(ex0+i,ey,{232,228,220,255});
     Hc.set(ex0+1+look,ey,d.eye); if(k!=5) Hc.set(ex0+1+look,ey-1,Mul(d.skin,0.5f));
     for(int i=0;i<3;i++) Hc.set(ex0+i,ey-1, k==5? Mul(d.skin,0.45f) : Mul(d.skin,0.6f));
-    if(k==0||k==1) for(int i=0;i<3;i++) Hc.set(ex0+i,ey-2+(talking&&mouth==2?-1:0),Mul(d.hair.a?d.hair:d.skin,0.8f));
+    if(k==0||k==5) for(int i=0;i<3;i++) Hc.set(ex0+i,ey-2+(talking&&mouth==2?-1:0),Mul(d.hair.a?d.hair:d.skin,0.8f));
   }
   if(d.role==RO_DOC&&!blink) for(int s=-1;s<=1;s+=2){ int ex0=(int)cx+(s<0?-6:1); for(int i=0;i<5;i++){ Hc.set(ex0+i,ey-2,{40,40,46,255}); Hc.set(ex0+i,ey+2,{40,40,46,255}); } Hc.set(ex0,ey-1,{40,40,46,255}); Hc.set(ex0+4,ey-1,{40,40,46,255}); Hc.set(ex0,ey+1,{40,40,46,255}); Hc.set(ex0+4,ey+1,{40,40,46,255}); Hc.set(ex0+3,ey+1,{200,230,240,255}); }
   // ---- glow markings (Vel'Sari)
   if(k==3){ float g=0.45f+0.55f*(0.5f+0.5f*sinf(t*2.1f)); Color gc=MixC(Mul(d.glow,0.6f),d.glow,g);
-    for(int y=(int)cy-7;y<=(int)cy-4;y++) Hc.set((int)cx,y,gc); Hc.set((int)cx-5,ey+3,gc); Hc.set((int)cx+4,ey+3,gc); Hc.set((int)cx-5,ey+4,gc); Hc.set((int)cx+4,ey+4,gc); }
+    for(int x=(int)(cx-rx+1);x<=(int)(cx+rx-1);x++) Hc.set(x,(int)cy-6,{220,184,80,255}); Hc.set((int)cx,(int)cy-6,gc); Hc.set((int)cx-1,(int)cy-6,gc); Hc.set((int)cx,(int)cy-7,gc); Hc.set((int)cx-1,(int)cy-5,Mul(gc,0.7f)); Hc.set((int)cx-5,ey+3,gc); Hc.set((int)cx+4,ey+3,gc); Hc.set((int)cx-5,ey+4,gc); Hc.set((int)cx+4,ey+4,gc); }
   // ---- nose
   if(k==0||k==3||k==5){ Hc.set((int)cx,(int)cy+2,Mul(d.skin,0.7f)); Hc.set((int)cx,(int)cy+3,Mul(d.skin,0.55f)); Hc.set((int)cx-1,(int)cy+1,Mul(d.skin,1.12f)); if(k==5){ Hc.set((int)cx+1,(int)cy+3,Mul(d.skin,0.5f)); Hc.set((int)cx-1,(int)cy+3,Mul(d.skin,0.5f)); } }
-  if(k==1) for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) if(abs(x)+abs(y)<2) litAt((int)cx+x,(int)cy+2+y,MixC(d.skin,{220,110,100,255},0.35f),0.2f);
   if(k==2){ Hc.set((int)cx,(int)cy+2,{230,140,150,255}); Hc.set((int)cx-1,(int)cy+2,{200,110,120,255}); Hc.set((int)cx,(int)cy+1,{255,200,200,255});
     for(int s=-1;s<=1;s+=2) for(int i=0;i<7;i++){ Hc.set((int)cx+s*(3+i),(int)cy+4-i/4,ColorAlpha({220,210,200,255},0.9f)); Hc.set((int)cx+s*(3+i),(int)cy+6+i/4,ColorAlpha({200,190,180,255},0.9f)); } }
   // ---- mouth
   int my=(int)cy+(k==2?6:(k==5?5:(k==1?5:5)));
   if(k==4){ for(int r=0;r<3;r++) for(int x=(int)cx-3;x<=(int)cx+3;x++) Hc.set(x,my+r, r%2?Color{30,32,38,255}:(talking&&mouth>0?MixC(Mul(d.eye,0.5f),d.eye,mouth/2.f):Color{70,74,84,255})); }
-  else {
+  else if(k!=1){
     Color lip= k==1? Color{60,30,30,255} : MixC(Mul(d.skin,0.5f),{110,40,40,255},0.4f);
     if(mouth==0){ for(int x=(int)cx-2;x<=(int)cx+1;x++) Hc.set(x,my,lip); if(k!=1) for(int x=(int)cx-1;x<=(int)cx;x++) Hc.set(x,my+1,Mul(d.skin,1.08f)); }
     else { for(int x=(int)cx-2;x<=(int)cx+1;x++) Hc.set(x,my,(x>=cx-1&&x<=cx&&k!=1)?Color{226,220,206,255}:lip);
       for(int r=1;r<=mouth;r++) for(int x=(int)cx-1-(r==1);x<=(int)cx+(r==1);x++) Hc.set(x,my+r,{44,12,18,255}); }
     if(k==2){ Hc.set((int)cx-1,my+1+mouth,{240,236,220,255}); Hc.set((int)cx,my+1+mouth,{240,236,220,255}); }
-    if(k==5) for(int s=-1;s<=1;s+=2){ int tx=(int)cx+(s<0?-3:2); Hc.set(tx,my,{236,226,196,255}); Hc.set(tx,my-1,{236,226,196,255}); Hc.set(tx,my-2,{200,190,160,255}); }
   }
+  if(k==1){ // tentacle beard: eight swaying, curling tentacles
+    for(int i=0;i<8;i++){ float a=-1.f+2.f*i/7.f; float x0=cx+a*6.5f, y0=cy+3.f+fabsf(a)*1.5f, L=11.f+(1-fabsf(a))*6.f;
+      Color tc= i%2? d.hair : Mul(d.hair,0.85f);
+      for(int j=0;j<=36;j++){ float u=j/36.f; float sw=sinf(t*1.8f+i*0.9f+u*3.f)*2.2f*u;
+        float x=x0+a*4.f*u+sw+(a<0?-1:1)*3.f*u*u*u, y=y0+L*u-4.f*u*u*u*u; float w=1.9f*(1-u)+0.6f;
+        for(int yy=(int)(y-w);yy<=(int)(y+w);yy++) for(int xx=(int)(x-w);xx<=(int)(x+w);xx++){ float dx=(xx+0.5f-x)/w, dy=(yy+0.5f-y)/w; if(dx*dx+dy*dy<=1)
+          Hc.set(xx,yy,Lit(u>0.85f?MixC(tc,{230,150,170,255},0.4f):tc,std::max(0.f,std::min(1.f,0.55f-dx*0.45f-dy*0.1f)),xx,yy)); } } } }
+  if(k==2) for(int i=0;i<3;i++){ int x=(int)cx-3+i*3, y=(int)(cy-ry)+1-(i==1); for(int j=0;j<3+(i==1);j++){ Hc.set(x,y-j,MixC({120,220,250,255},WHITE,j*0.15f)); if(j<2) Hc.set(x+1,y-j,{90,180,220,255}); } }
   Hc.outline({12,8,16,255});
 }
 } // namespace

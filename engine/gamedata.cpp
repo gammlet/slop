@@ -26,13 +26,13 @@ static const char* HELP_ITEMS=
   "present override; delete fields (or whole entries) you do not change. An unknown name adds a new item "
   "(optional \"base\": name of an item to copy defaults from). Fields: name, desc, kind (Weapon Armor Helmet Implant "
   "Trinket Medical Drug Grenade Tool Ammo Fuel Cybernetic), tier 0-4, value, icon (sprite id), melee, dmin, dmax, range, ap, mag, "
-  "acc, shots, aoe, dt (Kinetic Fire Shock Toxin Psi Blast), noise, flat/pct (stat bonuses keyed by hp ap acc dodge armor mdmg "
+  "acc, shots, aoe, dt (Kinetic Fire Shock Toxin Essence Blast), noise, flat/pct (stat bonuses keyed by hp ap acc dodge armor mdmg "
   "rdmg crit sight stealth hack heal rfire rtox rshock psi; a present object replaces all bonuses), perk (perk name or index), "
   "sub, power, dur, stack, cslot, ab. Fields equal to the defaults are omitted on export.";
 static const char* HELP_ENEMIES=
   "VOIDHAUL enemy table. Entries are matched to built-in enemies by \"name\" (case-insensitive); only the fields present "
-  "override. An unknown name adds a new enemy, copying unspecified fields from \"base\" (an enemy name, default Reaver Thug). "
-  "faction: The Murmur | Reaver Clans | Concord Machines (or 0-2). dt: Kinetic Fire Shock Toxin Psi Blast. "
+  "override. An unknown name adds a new enemy, copying unspecified fields from \"base\" (an enemy name, default Triad Enforcer). "
+  "faction: The Bloomed | Lantern Triads | The Thousand-Year Court (or 0-2). dt: Kinetic Fire Shock Toxin Essence Blast. "
   "flags: any of fly static explode machine boss nodoor spawner ignite hackable. sprite: built-in sprite id. "
   "model: name of a .vmdl in models/ used to draw this enemy (\"\" = built-in look). apc = AP per attack.";
 static const char* HELP_CLASSES=
@@ -287,7 +287,7 @@ int GD_Apply(const string& dir, string* err){
         int idx=GD_FindEnemy(name);
         if(idx<0){
           int b=E_THUG; string base=o.str("base");
-          if(!base.empty()){ int bi=FindEnemyLoose(base); if(bi>=0) b=bi; else c.W(name,"base enemy \""+base+"\" not found, using Reaver Thug"); }
+          if(!base.empty()){ int bi=FindEnemyLoose(base); if(bi>=0) b=bi; else c.W(name,"base enemy \""+base+"\" not found, using Triad Enforcer Thug"); }
           EnemyDef e=ENEMIES[b]; e.name=name; ENEMIES.push_back(e);
           GD_ENEMY_MODEL.push_back(b<(int)GD_ENEMY_MODEL.size()? GD_ENEMY_MODEL[b] : string());
           idx=(int)ENEMIES.size()-1;

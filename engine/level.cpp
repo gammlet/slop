@@ -124,5 +124,5 @@ void LV_Demo(Level& lv){
   lv.prop[lv.I(27,10)]=PR_TERMINAL; lv.prop[lv.I(32,10)]=PR_LOCKER;
   for(int x=20;x<23;x++) lv.tile[lv.I(x,9)]=T_WATER;
   lv.sx=6; lv.sy=9; lv.ex=5; lv.ey=10;
-  lv.units.push_back({19,8,"Husk",1,false}); lv.units.push_back({29,7,"Reaver Thug",1,false}); lv.units.push_back({28,10,"Reaver Gunner",1,false});
+  lv.units.push_back({19,8,"Bloomed",1,false}); lv.units.push_back({29,7,"Triad Enforcer",1,false}); lv.units.push_back({28,10,"Triad Gunner",1,false});
 }

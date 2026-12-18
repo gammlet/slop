@@ -62,6 +62,7 @@ void Recalc(){
     for(int i=0;i<ST_COUNT;i++){ fl[i]+=d.flat[i]; pc_[i]+=d.pct[i]; }
     if(d.perk) pc.perk[d.perk]=true;
   }
+  if(pc.bloom>=50){ fl[ST_PSI]+=10; fl[ST_ACC]-=5; } // Bloom: the magic feeds and fogs you
   fl[ST_ACC]+=pc.buff[B_ACC]; fl[ST_MDMG]+=pc.buff[B_MDMG]; fl[ST_ARMOR]+=pc.buff[B_ARMOR]; fl[ST_PSI]+=pc.buff[B_PSI];
   fl[ST_RTOX]+=pc.buff[B_RTOX]; fl[ST_RFIRE]+=pc.buff[B_RFIRE]; fl[ST_SIGHT]+=pc.buff[B_SIGHT]; if(pc.buff[B_CLOAK]) fl[ST_STEALTH]+=50;
   for(int i=0;i<ST_COUNT;i++) pc.st[i]=fl[i]*(100+pc_[i])/100;
@@ -71,7 +72,7 @@ void Recalc(){
 }
 
 void GainXP(int x){
-  if(RACES[pc.race].name=="Driftborn") x=x*115/100;
+  if(RACES[pc.race].name=="Spireborn") x=x*115/100;
   pc.xp+=x; MS.xpGained+=x;
   while(pc.xp>=XPNeed()){ pc.xp-=XPNeed(); pc.lvl++; pc.pendingLevels++; pc.tp++; if(pc.lvl%2==1) pc.sp++;
     Log("LEVEL UP! Level "+std::to_string(pc.lvl)+": +1 class talent point"+(pc.lvl%2==1?string(", +1 subclass point"):string(""))+". Press K for talents.",P::gold); }
@@ -142,6 +143,7 @@ void DamageUnit(int ti,int dmg,int dt,int src,bool crit,bool melee){
     else if(dt==DT_SHOCK) dmg=dmg*(100-std::min(90,pc.st[ST_RSHOCK]))/100;
     else if(dt==DT_PSI) dmg=dmg*(100-std::min(50,pc.st[ST_PSI]))/100;
     if(t.brace) dmg/=2;
+    if(dt==DT_PSI&&dmg>1) AddBloom(dmg/2,"Essence burns into you");
   } else {
     const EnemyDef& e=ENEMIES[t.def];
     int arm=std::max(0,e.armor-t.armorDmg);
@@ -327,6 +329,49 @@ void DoAttack(int ai,int tx,int ty,int accBonus,bool forceCrit,float dmgMul,bool
 }
 
 // ================================================================ turns
+// ================================================================ Bloom, time pockets, reality warp (LORE.md MECHANICS)
+int AmbientBloom(int env){ return env==ENV_BIO?2 : env==ENV_SCRAP?2 : env==ENV_REACTOR?3 : 0; }
+static void Mutate(){
+  struct MS_{ int st,v; }; static const MS_ T[]={{ST_HP,6},{ST_ACC,5},{ST_DODGE,5},{ST_PSI,8},{ST_SIGHT,1},{ST_MDMG,10},{ST_RDMG,10},{ST_STEALTH,8},{ST_RTOX,15},{ST_CRIT,4}};
+  const int N=sizeof(T)/sizeof(T[0]); int a=rng.range(0,N-1), b; do b=rng.range(0,N-1); while(b==a);
+  pc.bonus[T[a].st]+=T[a].v; pc.bonus[T[b].st]-=T[b].v; pc.bloom=60;
+  char buf[160]; snprintf(buf,sizeof buf,"You bloom! +%d%s %s, -%d%s %s. (Bloom falls to 60)",T[a].v,STAT_ISPCT[T[a].st]?"%":"",STAT_NAME[T[a].st],T[b].v,STAT_ISPCT[T[b].st]?"%":"",STAT_NAME[T[b].st]);
+  Log(buf,P::psi); SFX_Play(SFX_PULSE,0.9f,0,0.7f);
+  if(gs==GS_MISSION&&!U.empty()){ Pop(U[0].x,U[0].y,"BLOOM",P::psi); Burst(U[0].x*16+8.f,U[0].y*16+8.f,26,P::psi,90); }
+  Recalc(); }
+void AddBloom(int amt,const char* why){
+  if(amt<=0) return; if(pc.race==1) amt=(amt+1)/2; // Gwantso shrug magic off
+  int before=pc.bloom; pc.bloom=std::min(100,pc.bloom+amt);
+  if(before<50&&pc.bloom>=50){ Log(string(why?string(why)+". ":"")+"Bloom 50: the magic sings in your blood (+10 Essence, -5 Accuracy).",P::psi); Recalc(); }
+  if(before<80&&pc.bloom>=80) Log("Bloom 80: crystals itch under your skin. You are sickening.",P::toxic);
+  if(pc.bloom>=100) Mutate(); }
+struct TempWall{ int x,y,t; uint8_t old; };
+static vector<TempWall> TWALLS;
+void BloomTick(){
+  if(gs!=GS_MISSION||U.empty()) return; Unit& p=U[0];
+  AddBloom(AmbientBloom(MS.env));
+  if(pc.bloom>=80&&p.hp>1){ p.hp--; pc.hp=p.hp; Pop(p.x,p.y,"-1 bloom",P::toxic); }
+  bool ch=false; for(auto& w:TWALLS) if(--w.t<=0){ if(InB(w.x,w.y)&&At(w.x,w.y).t==T_WALL) At(w.x,w.y).t=w.old; ch=true; }
+  TWALLS.erase(std::remove_if(TWALLS.begin(),TWALLS.end(),[](const TempWall& w){ return w.t<=0; }),TWALLS.end());
+  if(ch) ComputeFOV(); }
+static void TimePocket(int i){ Unit& u=U[i]; if(!InB(u.x,u.y)) return; int tz=At(u.x,u.y).tz; if(!tz) return;
+  if(tz==1){ u.ap=std::max(1,u.ap-2); if(At(u.x,u.y).vis) Pop(u.x,u.y,"slowed",{120,170,255,255}); if(i==0) Log("Time thickens around you: -2 AP.",{120,170,255,255}); }
+  else { u.ap+=2; if(At(u.x,u.y).vis) Pop(u.x,u.y,"quickened",P::gold); if(i==0) Log("Time races around you: +2 AP.",P::gold); } }
+// the Keonagma unwrites the room around the player
+static void RealityWarp(int i){
+  Unit& u=U[i]; Unit& p=U[0];
+  int bx=-1,by=-1; for(int t=0;t<60&&bx<0;t++){ int x=p.x+rng.range(-4,4), y=p.y+rng.range(-4,4); int d=Dist(x,y,p.x,p.y);
+    if(d>=2&&d<=4&&Walkable(x,y,&u,false)&&UnitAt(x,y)<0&&LOS(x,y,p.x,p.y)){ bx=x; by=y; } }
+  if(bx>=0){ Burst(u.x*16+8.f,u.y*16+8.f,20,P::psi,90); u.x=bx; u.y=by; u.dx=(float)bx; u.dy=(float)by; Burst(bx*16+8.f,by*16+8.f,20,P::psi,90); }
+  static const char* EN[5]={"Fire","Water","Wood","Metal","Earth"}; int el=rng.range(0,4);
+  for(int j=-2;j<=2;j++) for(int k=-2;k<=2;k++){ if(std::max(abs(j),abs(k))!=2) continue; int x=p.x+k, y=p.y+j; if(!InB(x,y)) continue; Cell& c=At(x,y);
+    if(c.t!=T_FLOOR&&!(el==4&&c.t==T_WATER)) continue; if(UnitAt(x,y)>=0&&el==4) continue;
+    switch(el){ case 0: AddFire(x,y,0,3); break; case 1: c.t=T_WATER; c.deco=0; break; case 2: AddGas(x,y,0,5); break;
+      case 3: c.elec=4; { int o=UnitAt(x,y); if(o>=0) DamageUnit(o,6,DT_SHOCK,i); } break;
+      case 4: if(!c.p){ TWALLS.push_back({x,y,3,c.t}); c.t=T_WALL; } break; } }
+  SHAKE+=8; SFX_Play(SFX_PULSE,1.f,0,0.5f); SFX_Play(SFX_BREACH,0.6f);
+  Log(string("The Keonagma rewrites the room in ")+EN[el]+"!",P::psi); ComputeFOV(); }
+
 static void TickStatus(int i){
   Unit& u=U[i]; if(!u.alive) return;
   if(u.burn>0){ u.burn--; DamageUnit(i,3,DT_FIRE,-1); }
@@ -351,6 +396,8 @@ void StartPlayerTurn(){
   if(pc.scanT>0) pc.scanT--;
   p.ap=pc.st[ST_AP]+((pc.firstTurn&&pc.perk[P_OVERCLOCK])?2:0); pc.firstTurn=false;
   pc.moveFree=pc.perk[P_FLEET]?2:0;
+  BloomTick(); if(!U[0].alive||gs!=GS_MISSION) return;
+  TimePocket(0);
   if(p.stun>0){ p.stun--; p.ap=0; Log("You are stunned and lose your turn!",P::shock); }
   ComputeFOV();
 }
@@ -363,7 +410,8 @@ void EndPlayerTurn(){
 
 static void UnitBegin(int i){
   Unit& u=U[i]; u.steps=0; TickStatus(i); if(!u.alive) return;
-  u.ap=ENEMIES[u.def].ap;
+  u.ap=ENEMIES[u.def].ap; TimePocket(i);
+  if(u.def==E_PRIME&&u.team==1&&u.aware&&MS.turn%2==0&&U[0].alive) RealityWarp(i);
   if(u.life>0){ u.life--; if(u.life==0){ u.alive=false; Log(ENEMIES[u.def].name+" powers down.",P::dim); return; } }
   if(u.stun>0){ u.stun--; u.ap=0; if(At(u.x,u.y).vis) Pop(u.x,u.y,"stunned",P::shock); }
   if(u.panic>0){ u.panic--; u.ap=0; if(At(u.x,u.y).vis) Pop(u.x,u.y,"cowers",P::psi); }
@@ -536,6 +584,10 @@ void UseItemAt(int idx,int tx,int ty){
   int apc = d.kind==IK_AMMO?1 : d.kind==IK_DRUG&&d.sub<0 ? 0 : 2;
   if(inM&&U[0].ap<apc){ Log("Not enough AP.",P::acc); return; }
   auto spend=[&]{ if(inM) U[0].ap-=apc; Consume(idx); };
+  if(d.name=="Gwantso Ink Draught"||d.name=="Leadroot Tonic"){ bool ink=d.name[0]=='G'; int v=ink?40:20; int had=pc.bloom; pc.bloom=std::max(0,pc.bloom-v);
+    if(!ink){ pc.buff[B_RTOX]=20; pc.buffT[B_RTOX]=4; }
+    Log("You drink the "+d.name+". Bloom "+std::to_string(had)+" -> "+std::to_string(pc.bloom)+".",P::good); if(inM) Pop(U[0].x,U[0].y,"-"+std::to_string(had-pc.bloom)+" bloom",P::good);
+    apc=inM?1:0; spend(); Recalc(); return; }
   switch(d.kind){
     case IK_MED: { int h=HealAmt(d.power); if(inM){ U[0].hp=std::min(U[0].maxhp,U[0].hp+h); U[0].bleed=0; pc.hp=U[0].hp; Pop(U[0].x,U[0].y,"+"+std::to_string(h),P::good); } else pc.hp=std::min(pc.maxhp,pc.hp+h);
       Log("You use the "+d.name+" (+"+std::to_string(h)+" HP).",P::good); spend(); break; }
@@ -728,6 +780,7 @@ bool UseSkill(int slot,int tx,int ty){
       SFX_PUNCH,SFX_ALERT,SFX_DEPLOY,SFX_THROW,SFX_SMARTLINK,SFX_SMARTLINK,SFX_SMARTLINK,SFX_RELOAD,SFX_SHOCK,SFX_PULSE,SFX_DEPLOY,SFX_CLOAK,SFX_SPIT,SFX_HEAL,SFX_OVERCLOCK,SFX_SPIT,SFX_PSI,SFX_PSI,SFX_PSI,SFX_PSI};
     if(sk!=SK_FAN&&sk!=SK_AIMED) SFX_Play(SKS[sk]); }
   p.ap-=apc; pc.cd[slot]=SkillCD(sk);
+  if(pc.cls==4) AddBloom(4); // Alchemists split raw magic with their own bodies
   ComputeFOV(); busy=std::max(busy,0.2f);
   return true;
 }

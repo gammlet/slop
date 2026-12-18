@@ -104,8 +104,8 @@ static void ShotOpen(float lt,float pv,bool first){
   TShipFlyby(lt,-240,34,130,300);
   DrawRectangle(0,0,VW,VH,ColorAlpha(BLACK,std::max(0.f,1-lt/2.2f)));
   TBars();
-  TCaption("3141.  THE LATTICE WENT DARK.",lt,0.9f,3.6f);
-  TCaption("A THOUSAND WORLDS WENT QUIET WITH IT.",lt,3.9f,7.2f);
+  TCaption("WE GAVE THEM BODIES.",lt,0.9f,3.6f);
+  TCaption("THEY TOOK EVERYTHING ELSE.",lt,3.9f,7.2f);
 }
 static void ShotCrew(float lt,float pv,bool first){
   T3D=false; if(At_(2.3f)) MUS_Set(MU_EXPLORE);
@@ -117,7 +117,7 @@ static void ShotCrew(float lt,float pv,bool first){
     if(k<1) DrawRectangle((int)x,(int)y,144,144,ColorAlpha(BLACK,1-k));
     TxC(NPC_NAME[npcs[i]],x+72,y+152,ColorAlpha(NPC_COL[npcs[i]],k)); TxC(NPC_ROLE[npcs[i]],x+72,y+164,ColorAlpha(P::dim,k)); }
   TBars();
-  TCaption("YOU HAVE A SHIP. A CREW. A CUTTING TORCH.",lt,0.5f,2.9f);
+  TCaption("YOU HAVE A SHIP. A CREW. A GRUDGE.",lt,0.5f,2.9f);
   DrawRectangle(0,0,VW,VH,ColorAlpha(BLACK,std::max(0.f,(lt-2.6f)/0.4f)));
 }
 static void ShotBoard(float lt,float pv,bool first){
@@ -137,9 +137,9 @@ static void ShotStalk(float lt,float pv,bool first){
   TOrbit(c,TLerp(0.25f,0.05f,k),TLerp(0.42f,0.3f,k),TLerp(7.5f,5.0f,k),40);
   TAimX= tStalk>=0?U[tStalk].x:-1; TAimY= tStalk>=0?U[tStalk].y:-1;
 }
-static void ShotStalkO(float lt){ TBars(); TCaption("SOMETHING BOARDED FIRST.",lt,0.4f,2.9f,VH-62,20,{230,90,80,255}); }
+static void ShotStalkO(float lt){ TBars(); TCaption("SOMETHING BLOOMED FIRST.",lt,0.4f,2.9f,VH-62,20,{230,90,80,255}); }
 
-// combat montage: one cut every 4 beats of "Hull Breach" (128 bpm)
+// combat montage: one cut every 4 beats of "Ward Breach" (128 bpm)
 static int tE[6];
 static void M1(float lt,float pv,bool first){
   if(first){ MUS_Set(MU_COMBAT); TStage(30011,F_MURMUR,ENV_HULL); tE[0]=TSpawn(E_HUSK,-1,-4); tE[1]=TSpawn(E_HUSK,1,-4); tE[2]=TSpawn(E_WRETCH,0,-5);
@@ -223,7 +223,7 @@ static void M9(float lt,float pv,bool first){
 }
 static int tBoss=-1;
 static void ShotBoss(float lt,float pv,bool first){
-  if(first){ MUS_Set(MU_BOSS); TStage(40013,F_MURMUR,ENV_REACTOR); tBoss=TSpawn(E_BROOD,0,-4); if(tBoss>=0){ U[tBoss].boss=true; U[tBoss].hp=U[tBoss].maxhp=99999; }
+  if(first){ MUS_Set(MU_BOSS); TStage(40013,F_MURMUR,ENV_REACTOR); tBoss=TSpawn(E_PRIME,0,-4); if(tBoss>=0){ U[tBoss].boss=true; U[tBoss].hp=U[tBoss].maxhp=99999; }
     tE[0]=TSpawn(E_HUSK,-2,-3); tE[1]=TSpawn(E_HUSK,2,-3); TFlash=1; TFlashC={255,60,40,255}; }
   if(At_(0.25f)) SFX_Play(SFX_ALERT,1.f);
   if(At_(1.1f)){ SFX_Play(SFX_CLAW,1.f,0,0.45f); SFX_Play(SFX_BREACH,0.8f); SHAKE=10; }
@@ -236,14 +236,14 @@ static void ShotBoss(float lt,float pv,bool first){
   Vector3 c{TLerp(b.x,(b.x+U[0].dx+0.5f)/2,k2),TLerp(0.25f,1.4f,k)-k2*0.5f,TLerp(b.z,(b.z+U[0].dy+0.5f)/2,k2)};
   TOrbit(c,TLerp(0.15f,-0.1f,k)+k2*0.5f,TLerp(0.12f,0.28f,k)+k2*0.35f,TLerp(4.2f,5.4f,k)+k2*2.f,TLerp(46,38,k));
 }
-static void ShotBossO(float lt){ TBars(); TCaption("THE MURMUR IS LISTENING.",lt,1.4f,3.7f,VH-62,20,{240,80,70,255}); }
+static void ShotBossO(float lt){ TBars(); TCaption("THE COURT IS WATCHING.",lt,1.4f,3.7f,VH-62,20,{240,80,70,255}); }
 static void ShotTitle(float lt,float pv,bool first){
   T3D=false; if(first){ MUS_Set(MU_MENU); TFlash=1; TFlashC=WHITE; SFX_Play(SFX_EXPLODE,1.f,0,0.6f); SFX_Play(SFX_BREACH,0.6f); }
   ClearBackground({2,3,6,255});
   if(lt>0.3f){ Stars(4); DrawCircleGradient(VW/2,150,260,ColorAlpha({30,50,90,255},0.25f*std::min(1.f,(lt-0.3f)/2)),BLANK); }
   if(lt>0.35f) TGlitchTitle("VOIDHAUL",VW/2.f,118,60,lt-0.35f);
   if(lt>1.3f){ float a=std::min(1.f,(lt-1.3f)/0.6f); TxC("A TACTICAL SALVAGE ROGUELIKE",VW/2.f,192,ColorAlpha(P::acc,a),10); DrawRectangle(VW/2-90,206,(int)(180*a),1,ColorAlpha(P::acc,a*0.6f)); }
-  if(lt>2.3f){ float a=std::min(1.f,(lt-2.3f)/0.8f); TxC("BOARD THE DEAD.  TAKE WHAT'S LEFT.  GET OUT ALIVE.",VW/2.f,218,ColorAlpha(P::dim,a),10); }
+  if(lt>2.3f){ float a=std::min(1.f,(lt-2.3f)/0.8f); TxC("RISE THROUGH THE SPIRES.  TAKE WHAT'S LEFT.  DON'T BLOOM.",VW/2.f,218,ColorAlpha(P::dim,a),10); }
   TBars();
   DrawRectangle(0,0,VW,VH,ColorAlpha(BLACK,std::max(0.f,(lt-6.6f)/1.1f)));
 }

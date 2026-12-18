@@ -106,7 +106,7 @@ void NewEntry(bool dup){
   } else if(CUR==DF_ITEMS){
     e=JVal::Obj(); e.set("name",UniqueName(*arr,"New item")); e.set("kind","Weapon"); e.set("tier",0); e.set("value",10); e.set("icon",(int)SP_I_BLADE);
   } else {
-    e=JVal::Obj(); e.set("name",UniqueName(*arr,"New enemy")); e.set("base","Reaver Thug"); e.set("model","");
+    e=JVal::Obj(); e.set("name",UniqueName(*arr,"New enemy")); e.set("base","Triad Enforcer"); e.set("model","");
   }
   int at= (dup&&src)? f.sel+1 : (int)arr->a.size();
   arr->a.insert(arr->a.begin()+at,e); f.sel=at; f.dirty=true; f.fscroll=0; FILTER.clear();
@@ -161,14 +161,14 @@ bool XBtn(float x, float y){ return Btn({x,y,12,ROWH},"x",true,P::blood); }
 JVal DefaultFor(int file, const string& key){
   static const char* ZERO_KEYS[]={"tier","dmin","dmax","mag","acc","aoe","sub","power","dur","ab","armor","dodge","xp"};
   for(auto k:ZERO_KEYS) if(key==k) return JVal(0);
-  if(key=="kind") return JVal("Weapon"); if(key=="dt") return JVal("Kinetic"); if(key=="faction") return JVal("Reaver Clans");
+  if(key=="kind") return JVal("Weapon"); if(key=="dt") return JVal("Kinetic"); if(key=="faction") return JVal("Lantern Triads");
   if(key=="perk") return JVal("None"); if(key=="melee") return JVal(false);
   if(key=="flat"||key=="pct") return JVal::Obj(); if(key=="flags"||key=="kit") return JVal::Arr();
   if(key=="color"){ JVal c=JVal::Arr(); c.push(200); c.push(200); c.push(200); return c; }
   if(key=="value") return JVal(10); if(key=="range"||key=="shots"||key=="stack") return JVal(1); if(key=="ap") return JVal(file==DF_ENEMIES?4:2);
   if(key=="noise") return JVal(6); if(key=="cslot") return JVal(-1); if(key=="hp") return JVal(20); if(key=="apc") return JVal(2);
   if(key=="sight") return JVal(8); if(key=="skill") return JVal(0); if(key=="icon"||key=="sprite") return JVal(0);
-  if(key=="base") return JVal(file==DF_ENEMIES?"Reaver Thug":"");
+  if(key=="base") return JVal(file==DF_ENEMIES?"Triad Enforcer":"");
   return JVal("");
 }
 const vector<const char*>& KnownFields(int file){
