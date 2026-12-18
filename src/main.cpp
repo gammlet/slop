@@ -987,7 +987,9 @@ static void DrawSidebar(){
   if(SkillSlots()>2){ static const char* KN[3]={"T","Y","U"}; float bw=58;
     for(int s=2;s<SkillSlots();s++){ int sk=SkillOf(s); const SkillDef& d=SKILLS[sk]; Rectangle r{x-2+(s-2)*(bw+3),y,bw,22}; bool h=Hover(r), rdy=pc.cd[s]==0;
       DrawRectangleRec(r,h?P::panel2:P::panel); DrawRectangleLinesEx(r,1,TGT.on&&TGT.kind==1&&TGT.arg==s?P::acc:P::line);
-      Tx(KN[s-2],r.x+3,r.y+2,P::gold); string nm=d.name; while(TW(nm)>bw-14&&nm.size()>3) nm.pop_back(); Tx(nm,r.x+11,r.y+2,rdy?P::ink:P::faint);
+      Tx(KN[s-2],r.x+3,r.y+2,P::gold); string nm=d.name; if(TW(nm)>bw-14){ // shorten to a whole word if one fits, else abbreviate "Barric."
+        string best, w; for(size_t i=0;i<=nm.size();i++){ if(i==nm.size()||nm[i]==' '||nm[i]=='-'){ if(TW(w)<=bw-14&&w.size()>best.size()) best=w; w.clear(); } else w+=nm[i]; }
+        if(best.size()>=3) nm=best; else { while(TW(nm+".")>bw-14&&nm.size()>3) nm.pop_back(); nm+="."; } } Tx(nm,r.x+11,r.y+2,rdy?P::ink:P::faint);
       Tx(rdy? std::to_string(SkillAP(sk))+"AP" : "cd "+std::to_string(pc.cd[s]),r.x+11,r.y+12,rdy?P::dim:P::blood);
       if(h){ PanelR({VIEW_W-220.f,y,214,40},{12,12,14,240},P::line); TxWrap(string(d.name)+": "+d.desc,VIEW_W-216.f,y+4,206,P::ink); }
       if(h&&LCLK&&phase==0){ EatClick(); if(d.tg==TG_SELF) UseSkill(s,p.x,p.y); else { TGT.on=true; TGT.kind=1; TGT.arg=s; TGT.range=SkillRange(sk)?SkillRange(sk):12; } } }

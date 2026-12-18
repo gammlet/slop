@@ -9,3 +9,8 @@ settings.txt
 shots*/
 voidhaul_editor
 mod/export/
+build_*/
+mod/levels/selftest.vlvl
+mod/models/selftest_*
+mod/data/items.json
+mod/data/classes.json

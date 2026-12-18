@@ -2,6 +2,15 @@
 
 A turn-based tactical salvage roguelike in C++17 + raylib 5.5, rendered at 640x360 pixel resolution and scaled up with a CRT scanline pass.
 
+**Setting (v2, "The Spires"):** humanity lost the war to the Space Elves it once gave bodies to. Run jobs from the
+Grey Mare through the Undertier slums of the reservation Spires, the magic-irradiated Pale, the shifting Overgrowth of
+the moon Lucina, the exile Senate's Ark Aquila and the squid-dwarf world of Hadal, and climb toward the Crown, where a
+Keonagma waits. Full lore bible: [LORE.md](LORE.md). The original "Shattered Reach" version is at tag `v1-shattered-reach`.
+
+Highlights: 6 races, 5 classes with 10 subclasses and talent trees (press **K**), ~1100 items, 13 cybernetic abilities,
+Bloom magic-radiation with mutations, Overgrowth time pockets, procedural low-poly 3D view and a 2x pixel-art view (F3),
+a synthesized adaptive soundtrack, an in-engine trailer (`make trailer`), and a model/level/data editor (below).
+
 ## Build & run (macOS / Linux)
 
 Clone with raylib: `git clone --recursive <repo>` (or run `git submodule update --init` after cloning).
