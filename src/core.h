@@ -30,7 +30,7 @@ inline uint32_t Hash(uint32_t a,uint32_t b=0){ uint32_t h=a*0x9E3779B1u ^ (b*0x8
 
 // ---------------------------------------------------------------- palette
 namespace P{
-inline const Color bg{11,12,15,255}, panel{19,21,25,255}, panel2{28,30,35,255}, line{60,63,70,255},
+inline const Color bg{11,10,14,255}, panel{20,19,23,255}, panel2{31,28,32,255}, line{74,66,56,255},   // bronze-tinged frames over lacquer-dark panels
   ink{216,207,188,255}, dim{142,137,124,255}, faint{84,82,78,255}, acc{224,98,46,255},
   blood{170,34,30,255}, toxic{134,186,60,255}, psi{160,112,240,255}, shock{98,200,232,255},
   gold{224,186,82,255}, good{112,190,102,255}, fire{255,142,42,255}, steel{122,130,142,255};
@@ -334,3 +334,12 @@ enum Env{ENV_HULL,ENV_CRYO,ENV_BIO,ENV_FOUNDRY,ENV_SCRAP,ENV_REACTOR,ENV_COUNT};
 extern const char* ENV_NAME[ENV_COUNT]; extern const char* ENV_DESC[ENV_COUNT];
 struct Blast{ float x,y,r,t,max; Color c; };   // explosion shockwaves for the 3D view (tile units)
 extern vector<Blast> BLASTS;
+
+// ---------------------------------------------------------------- lore scenery (scenery.cpp)
+void SceneSpires(float t,float dim=0);      // Capitolis at night: Lucina, the Spires and the Crown, Imperial ruins, Undertier neon, rain
+void SceneSystem(float t,int sector);       // star map sky: Capitolis, Lucina, Cinder with the Ark Aquila, Hadal
+void LaurelLogo(float cx,float y,float t);  // "VOIDHAUL" in bronze between laurel branches
+void NodeGlyph(int type,float x,float y,Color c,float t); // star map pictograms per NodeT
+void EnvBackdrop(int env,float W,float H,float t,float sx,float sy,float px); // what lies past the map edge, per Env
+void BloomOverlay(int bloom,float W,float H,float t); // crystal growth at the screen edges as Bloom rises
+void Ornament(Rectangle r,Color c);         // bronze corner brackets for panels

@@ -295,42 +295,75 @@ static void Tooltip(const Inst& it){
   yy+=TxWrap(d.desc,x+6,(float)yy,w-12,P::dim);
   Tx("Value "+std::to_string(d.value)+" cr",x+6,(float)yy+2,P::gold);
 }
+static void Tri2(Vector2 a,Vector2 b,Vector2 c,Color k); static float H1(int i); static Color Sh(Color c,float k);
+// the Grey Mare's white mare-head emblem (painted by hand, slightly crooked)
+static void MareHead(float x,float y,float s,Color c){
+  auto P_=[&](float u,float v){ return Vector2{x+u*s,y+v*s}; };
+  Tri2(P_(0,0),P_(0.18f,0.22f),P_(-0.12f,0.3f),c);            // ear
+  Tri2(P_(-0.12f,0.3f),P_(0.18f,0.22f),P_(0.62f,0.5f),c);     // brow to nose
+  Tri2(P_(-0.12f,0.3f),P_(0.62f,0.5f),P_(0.58f,0.68f),c);     // muzzle
+  Tri2(P_(-0.12f,0.3f),P_(0.58f,0.68f),P_(0.3f,0.62f),c);     // jaw
+  Tri2(P_(-0.12f,0.3f),P_(0.3f,0.62f),P_(0.12f,1.0f),c);      // throat
+  Tri2(P_(-0.12f,0.3f),P_(0.12f,1.0f),P_(-0.3f,1.0f),c);      // neck
+  Tri2(P_(-0.12f,0.3f),P_(-0.3f,1.0f),P_(-0.26f,0.42f),c);    // mane
+  DrawCircle((int)(x+0.2f*s),(int)(y+0.38f*s),std::max(1.f,s*0.04f),{30,30,34,255});
+}
 static void HullArt(float x,float y,float w,float h,bool interior){
-  // stylised salvage cutter, nose to the right
-  Color hull{52,55,62,255}, dark{30,32,37,255}, light{86,90,100,255};
-  DrawRectangle((int)(x+w*0.08f),(int)(y+h*0.18f),(int)(w*0.78f),(int)(h*0.64f),hull);
-  DrawTriangle({x+w*0.86f,y+h*0.18f},{x+w*0.86f,y+h*0.82f},{x+w,y+h*0.5f},hull);
-  DrawRectangle((int)(x+w*0.18f),(int)(y),(int)(w*0.32f),(int)(h*0.2f),dark);
-  DrawRectangle((int)(x+w*0.18f),(int)(y+h*0.8f),(int)(w*0.32f),(int)(h*0.2f),dark);
-  DrawRectangle((int)x,(int)(y+h*0.28f),(int)(w*0.1f),(int)(h*0.44f),dark);
+  // the Grey Mare: an unregistered salvage cutter, nose to the right
+  Color hull{78,80,86,255}, dark{36,37,42,255}, light{120,122,128,255};
   for(int i=0;i<3;i++){ float ey=y+h*(0.33f+i*0.13f); float f=0.6f+0.4f*sinf(T*12+i);
-    DrawRectangle((int)(x-8*f),(int)ey,(int)(8*f),(int)(h*0.07f),ColorAlpha(P::shock,0.8f)); DrawRectangle((int)(x-16*f),(int)ey+2,(int)(8*f),(int)(h*0.07f)-4,ColorAlpha(P::shock,0.3f)); }
+    DrawRectangle((int)(x-10*f),(int)ey,(int)(10*f),(int)(h*0.07f),ColorAlpha(P::shock,0.8f)); DrawRectangle((int)(x-20*f),(int)ey+2,(int)(10*f),(int)(h*0.07f)-4,ColorAlpha(P::shock,0.3f)); }
+  DrawRectangle((int)x,(int)(y+h*0.28f),(int)(w*0.1f),(int)(h*0.44f),dark);
+  DrawRectangle((int)(x+w*0.08f),(int)(y+h*0.18f),(int)(w*0.74f),(int)(h*0.64f),hull);
+  Tri2({x+w*0.82f,y+h*0.18f},{x+w*0.82f,y+h*0.82f},{x+w,y+h*0.56f},hull);
+  Tri2({x+w*0.82f,y+h*0.18f},{x+w,y+h*0.56f},{x+w*0.93f,y+h*0.4f},light);
+  // dorsal fin and ventral keel
+  Tri2({x+w*0.2f,y+h*0.18f},{x+w*0.46f,y+h*0.18f},{x+w*0.26f,y},dark);
+  DrawRectangle((int)(x+w*0.22f),(int)(y+h*0.82f),(int)(w*0.4f),(int)(h*0.1f),dark);
+  DrawRectangle((int)(x+w*0.08f),(int)(y+h*0.18f),(int)(w*0.74f),2,light);
+  for(float sx=x+w*0.14f;sx<x+w*0.8f;sx+=w*0.07f) DrawLine((int)sx,(int)(y+h*0.2f),(int)sx,(int)(y+h*0.8f),Sh(hull,0.8f));
+  DrawLine((int)(x+w*0.08f),(int)(y+h*0.5f),(int)(x+w*0.82f),(int)(y+h*0.5f),Sh(hull,0.85f));
   if(!interior){
-    for(int i=0;i<14;i++) DrawRectangle((int)(x+w*0.12f+i*w*0.052f),(int)(y+h*0.46f),4,3,frng.chance(2)?P::gold:Color{120,110,70,255});
-    DrawRectangle((int)(x+w*0.08f),(int)(y+h*0.18f),(int)(w*0.78f),2,light);
-    Tx("GREY MARE",x+w*0.3f,y+h*0.6f,{110,112,120,255});
+    // warm portholes, the painted mare, the name, and the Talons' claw marks on the nose
+    for(int i=0;i<9;i++){ float px=x+w*(0.14f+i*0.045f); DrawRectangle((int)px,(int)(y+h*0.3f),3,3,{20,20,24,255}); if(H1(i*7)<0.7f) DrawRectangle((int)px+1,(int)(y+h*0.3f)+1,1,1,{255,200,120,255}); }
+    MareHead(x+w*0.6f,y+h*0.24f,h*0.4f,{226,222,210,255});
+    Tx("GREY MARE",x+w*0.16f,y+h*0.6f,{214,208,192,255},std::max(10,(int)(h*0.1f)));
+    for(int i=0;i<3;i++) DrawLineEx({x+w*(0.86f+i*0.03f),y+h*0.34f},{x+w*(0.83f+i*0.03f),y+h*0.7f},std::max(1.f,h*0.025f),{170,40,34,255});
+    float sw=sinf(T*1.6f)*h*0.04f; float lx=x+w*0.42f, ly=y+h*0.92f;
+    DrawLine((int)lx,(int)ly,(int)(lx+sw),(int)(ly+h*0.1f),{40,30,30,255});
+    DrawCircleGradient((int)(lx+sw),(int)(ly+h*0.15f),h*0.14f,ColorAlpha({255,80,40,255},0.35f),BLANK);
+    DrawEllipse((int)(lx+sw),(int)(ly+h*0.15f),(int)std::max(2.f,h*0.04f),(int)std::max(3.f,h*0.06f),{220,50,36,255});
   }
 }
 
 // ================================================================ screens: menu
 static void ScreenMenu(){
-  ClearBackground(P::bg); Stars(20);
-  HullArt(300,70,300,120,false);
-  Title("VOIDHAUL",40,60,40);
-  Tx("A tactical salvage roguelike of the Spires",42,104,P::dim);
-  float y=150; bool has=SaveExists();
+  SceneSpires(T);
+  // the Grey Mare slips out between the Spires
+  { float lt=fmodf(T,46.f); float x=-180+lt*18, y=148-lt*1.6f; HullArt(x,y,120,48,false); }
+  DrawRectangleGradientH(0,0,300,VH,ColorAlpha({6,5,10,255},0.75f),BLANK);
+  LaurelLogo(150,44,T);
+  Tx("A tactical salvage roguelike of the Spires",44,104,{214,196,160,255});
+  Tx("Sixty years after the Unmaking",44,116,ColorAlpha(P::dim,0.9f));
+  float y=144; bool has=SaveExists();
   if(Btn({40,y,170,22},"New captain")){ gs=GS_CREATE; } y+=28;
   if(Btn({40,y,170,22},"Continue",has)){ if(LoadGame()){ gs=GS_SHIP; Msg("Welcome back, Captain."); } } y+=28;
   if(Btn({40,y,170,22},"Codex")){ gs=GS_CODEX; codexScroll=0; codexReturn=GS_MENU; } y+=28;
   if(Btn({40,y,170,22},"Watch trailer")) wantTrailer=true; y+=28;
   if(Btn({40,y,170,22},"Quit")){ CloseWindow(); exit(0); }
-  TxWrap(LORE_MAIN,250,210,370,P::faint,11);
-  Tx(std::to_string(ITEMS.size())+" items  /  6 races  /  5 classes, 10 subclasses",40,336,P::faint);
+  // the lore, one paragraph at a time, like a ticker under the lanterns
+  vector<string> paras; { string L=LORE_MAIN; size_t i=0; while(i<L.size()){ size_t k=L.find("\n\n",i); paras.push_back(L.substr(i,k==string::npos?string::npos:k-i)); if(k==string::npos) break; i=k+2; } }
+  int pi=((int)(T/9.f))%std::max(1,(int)paras.size()); float ph=fmodf(T,9.f); float a=std::min(1.f,std::min(ph/0.6f,(9.f-ph)/0.6f));
+  Rectangle lr{248,258,380,88}; PanelR(lr,ColorAlpha({12,10,16,255},0.86f),{74,64,52,255});
+  TxWrap(paras[pi],lr.x+10,lr.y+9,(int)lr.width-20,ColorAlpha({206,198,182,255},a),11);
+  for(int i=0;i<(int)paras.size();i++) DrawRectangle((int)(lr.x+lr.width-12-((int)paras.size()-1-i)*7),(int)(lr.y+lr.height-7),4,2,i==pi?Color{255,70,170,255}:Color{80,70,60,255});
+  DrawRectangle(36,290,178,28,ColorAlpha({6,5,10,255},0.8f));
+  Tx(std::to_string(ITEMS.size())+" items  /  6 races",42,294,P::dim); Tx("5 classes, 10 subclasses",42,306,P::dim);
 }
 
 // ================================================================ create
 static void ScreenCreate(){
-  ClearBackground(P::bg); Stars(8);
+  SceneSpires(T*0.5f,0.62f);
   Title("NEW CAPTAIN",16,10,20);
   hoverInfo=-1;
   Tx("RACE",16,38,P::acc);
@@ -367,7 +400,7 @@ static void ScreenCreate(){
 
 // ================================================================ codex
 static void ScreenCodex(){
-  ClearBackground(P::bg); Stars(5);
+  SceneSpires(T*0.5f,0.66f);
   Title("CODEX",16,10,20);
   const char* tabs[]={"Lore","Races","Classes","Items","Bestiary","Perks"};
   for(int i=0;i<6;i++){ if(Btn({120.f+i*76,10,72,18},tabs[i])) { codexTab=i; codexScroll=0; } if(codexTab==i) DrawRectangle(120+i*76,27,72,2,P::acc); }
@@ -419,16 +452,28 @@ static const Vector2 HD{30,-26};
 static const Vector2 RD{14,-12};   // room depth
 
 static void Planet(){
-  // distant gas giant, banded, lit from the upper right, with a dithered terminator
+  // Capitolis below: grey-blue world, the Pale's ash scar, the night side glittering with Spire lights
   float cx=96,cy=338,r=128;
+  DrawCircleGradient((int)cx,(int)cy,r+16,ColorAlpha({90,120,200,255},0.14f),BLANK);
   for(int y=(int)(cy-r); y<(int)(cy+r); y++){ float dy=y+0.5f-cy; float hw=sqrtf(std::max(0.f,r*r-dy*dy)); int xa=(int)(cx-hw), xb=(int)(cx+hw);
-    float band=sinf(y*0.21f)*0.5f+sinf(y*0.07f+1.3f)*0.5f; Color base= band>0.35f?Color{168,112,74,255}: band>-0.2f?Color{126,80,56,255}: band>-0.6f?Color{150,96,66,255}:Color{98,60,46,255};
     for(int x=xa;x<xb;x+=1){ float dx=x+0.5f-cx; float l=(dx*0.6f-dy*0.8f)/r; // -1..1
+      uint32_t h=Hash((uint32_t)(x/4+900),(uint32_t)(y/3)); Color base= h%4==0? Color{74,80,96,255} : Color{54,60,78,255};
+      float pd=sqrtf((dx-40)*(dx-40)+(dy+70)*(dy+70)); if(pd<46+(h%7)) base= h%3?Color{156,150,126,255}:Color{132,128,108,255}; // the Pale
       float k= l>0.25f?1.f: l>-0.15f?0.72f: l>-0.5f?0.48f:0.26f;
       if(fabsf(l-0.25f)<0.06f&&((x+y)&1)) k=0.72f; if(fabsf(l+0.15f)<0.06f&&((x+y)&1)) k=0.48f; if(fabsf(l+0.5f)<0.06f&&((x+y)&1)) k=0.26f;
-      DrawPixel(x,y,Sh(base,k)); } }
-  DrawRing({cx,cy},r,r+2,200,360,48,ColorAlpha({220,150,110,255},0.25f));
-  DrawCircle(566,58,9,{70,76,92,255}); DrawCircle(569,55,7,{120,126,140,255}); DrawCircle(571,53,2,{150,156,170,255});
+      Color c=Sh(base,k);
+      if(l<-0.2f&&h%9==0){ uint32_t g=h>>8; c= g%7==0? Color{255,80,170,255} : g%5==0? Color{80,220,255,255} : Color{255,196,120,255}; c=Sh(c,0.55f+0.3f*sinf(T*1.7f+(float)(g%13))); }
+      DrawPixel(x,y,c); } }
+  DrawRing({cx,cy},r,r+2,200,360,48,ColorAlpha({140,170,230,255},0.25f));
+  // the Spires break the limb; Spire One wears the Crown
+  for(int i=0;i<7;i++){ float a=(-62.f+i*9.f)*DEG2RAD; float lx=cx+cosf(a)*r, ly=cy+sinf(a)*r; float hh= i==3?30.f:8+H1(i+40)*10;
+    Vector2 out{cosf(a),sinf(a)}; DrawLineEx({lx-out.x*2,ly-out.y*2},{lx+out.x*hh,ly+out.y*hh},i==3?3.f:1.5f,{44,48,62,255});
+    if(i==3){ Vector2 t{lx+out.x*hh,ly+out.y*hh}; DrawCircleGradient((int)t.x,(int)t.y,14,ColorAlpha({200,255,230,255},0.4f+0.1f*sinf(T*1.3f)),BLANK); DrawRectangle((int)t.x-1,(int)t.y-1,3,3,{230,250,240,255}); }
+    else if(H1(i)>0.4f) DrawPixel((int)(lx+out.x*hh),(int)(ly+out.y*hh),{255,120,90,255}); }
+  // Lucina, the green moon, and its glowing scar
+  DrawCircleGradient(566,58,22,ColorAlpha({100,230,150,255},0.18f),BLANK);
+  DrawCircle(566,58,9,{40,90,56,255}); DrawCircle(568,56,7,{70,140,84,255}); DrawCircle(565,59,2,{150,110,200,255}); DrawCircle(570,54,2,{110,190,120,255});
+  DrawPixel(567,57,ColorAlpha({220,255,230,255},0.6f+0.4f*sinf(T*1.7f)));
 }
 
 static void Engines(){
@@ -475,7 +520,13 @@ static void HullBody(){
   DrawLine(572,168,590,200,ColorAlpha(WHITE,0.35f)); DrawLine(576,166,594,198,ColorAlpha(WHITE,0.15f));
   for(size_t i=0;i<glass.size();i++) DrawLineV(glass[i],glass[(i+1)%glass.size()],{20,22,26,255});
   // superstructure stencil
-  Tx("GREY MARE   KV-77",250,114,{150,154,166,255});
+  // hand-painted name, the mare, and the Talons' claw marks: no registry number, she isn't on anyone's books
+  MareHead(230,112,13,{214,210,198,255});
+  Tx("GREY MARE",250,115,{204,198,184,255});
+  for(int i=0;i<3;i++) DrawLineEx({532+i*7.f,234},{526+i*7.f,254},2,{150,36,30,255});
+  { float sw=sinf(T*1.5f)*1.5f; for(int k=0;k<4;k++){ float lx=170+k*96+sw, ly=279; DrawLine((int)(lx-sw),274,(int)lx,(int)ly,{50,40,40,255});
+      DrawCircleGradient((int)lx,(int)ly+4,9,ColorAlpha({255,80,40,255},0.3f+0.05f*sinf(T*4+k)),BLANK);
+      DrawRectangle((int)lx-2,(int)ly,5,7,{210,46,34,255}); DrawRectangle((int)lx-2,(int)ly,5,1,{60,24,20,255}); DrawRectangle((int)lx-2,(int)ly+6,5,1,{60,24,20,255}); DrawPixel((int)lx,(int)ly+3,{255,170,110,255}); } }
   // portholes along the upper band
   for(int x=158;x<=460;x+=20){ bool on=H1(x)<0.75f; DrawRectangle(x,126,3,3,{16,18,22,255}); if(on) DrawRectangle(x+1,127,1,1,Mix({255,200,120,255},{255,240,200,255},0.5f+0.5f*sinf(T*0.7f+x))); }
   // deck slab between decks
@@ -562,7 +613,8 @@ static void RoomArmory(const Room& rm,bool en){
 }
 static void RoomMed(const Room& rm,bool en){
   float bx=rm.r.x+RD.x, by=rm.r.y, x1=rm.r.x+rm.r.width, y1=rm.r.y+rm.r.height;
-  DrawRectangle((int)bx+8,(int)by+18,10,3,P::blood); DrawRectangle((int)bx+11,(int)by+15,4,9,P::blood);
+  { Vector2 c{bx+14,by+21}; Color jc=en?Color{110,230,160,255}:Color{60,80,70,255}; DrawCircleLines((int)c.x,(int)c.y,7,jc); DrawCircleLines((int)c.x,(int)c.y,4,ColorAlpha(jc,0.6f));
+    for(int i=0;i<5;i++){ float a=-1.5708f+i*1.2566f, b2=-1.5708f+(i+2)*1.2566f; DrawLineV({c.x+cosf(a)*7,c.y+sinf(a)*7},{c.x+cosf(b2)*7,c.y+sinf(b2)*7},ColorAlpha(jc,0.8f)); } }
   Rectangle mon{bx+40,by+16,30,16}; DrawRectangleRec(mon,{6,12,10,255}); DrawRectangleLinesEx(mon,1,{70,74,84,255});
   for(int i=0;i<28;i++){ float ph=fmodf(i*0.25f-T*3,7.f); int h= (ph>0&&ph<0.3f)?-6:(ph>0.3f&&ph<0.6f)?4:0; float bright=fmodf(i-T*14,28.f); bright=bright<0?bright+28:bright;
     DrawPixel((int)mon.x+1+i,(int)(mon.y+8+h),ColorAlpha(P::good,en?0.35f+0.65f*(bright/28.f):0.2f)); }
@@ -588,7 +640,10 @@ static void RoomQuarters(const Room& rm,bool en){
   float bx=rm.r.x+RD.x, by=rm.r.y, x1=rm.r.x+rm.r.width, y1=rm.r.y+rm.r.height;
   for(int k=0;k<2;k++){ float yy=by+18+k*13; DrawRectangle((int)bx+3,(int)yy,34,4,{90,70,60,255}); DrawRectangle((int)bx+3,(int)yy-2,34,2,{150,120,100,255}); DrawRectangle((int)bx+4,(int)yy-3,7,2,{220,220,214,255}); }
   DrawLine((int)bx+3,(int)by+14,(int)bx+3,(int)y1-12,{60,62,70,255}); DrawLine((int)bx+37,(int)by+14,(int)bx+37,(int)y1-12,{60,62,70,255});
-  Rectangle po{bx+48,by+15,16,20}; DrawRectangleRec(po,{30,20,40,255}); DrawCircle((int)po.x+8,(int)po.y+9,4,{220,120,60,255}); DrawRectangle((int)po.x+2,(int)po.y+15,12,2,{200,190,170,255});
+  Rectangle po{bx+48,by+13,16,22}; DrawRectangle((int)po.x-2,(int)po.y-1,20,2,{150,110,60,255});
+  DrawRectangleRec(po,{86,34,110,255}); Tri2({po.x,po.y+22},{po.x+8,po.y+17},{po.x+8,po.y+22},{40,40,48,255}); Tri2({po.x+8,po.y+17},{po.x+16,po.y+22},{po.x+8,po.y+22},{40,40,48,255});
+  { float ex=po.x+8, ey=po.y+8; Color g{230,190,90,255}; Tri2({ex-6,ey-2},{ex,ey+1},{ex-3,ey+3},g); Tri2({ex+6,ey-2},{ex,ey+1},{ex+3,ey+3},g); DrawRectangle((int)ex-1,(int)ey-4,3,8,g); DrawPixel((int)ex,(int)ey-5,g); }
+  DrawRectangle((int)po.x+1,(int)po.y+1,14,1,{200,160,80,255});
   DrawSpr(SP_TABLE,rm.r.x+58,y1-22,en?WHITE:GRAY);
   float px=x1-12, py=y1-14; DrawRectangle((int)px-3,(int)py,6,5,{110,70,50,255}); for(int i=0;i<7;i++) DrawPixel((int)(px-3+H1(i)*6),(int)(py-1-H1(i+9)*8),{80,170,90,255});
   if(en) DrawCircleGradient((int)px-20,(int)by+8,16,ColorAlpha({255,200,120,255},0.18f),ColorAlpha({255,200,120,255},0));
@@ -606,13 +661,21 @@ static void RoomAirlock(const Room& rm,bool en,bool ready){
   float sx=rm.r.x+4, sy=by+26; DrawRectangle((int)sx+2,(int)sy,6,4,{180,180,170,255}); DrawRectangle((int)sx+3,(int)sy+1,4,2,{60,120,150,255}); DrawRectangle((int)sx+1,(int)sy+4,8,10,{170,168,156,255}); DrawRectangle((int)sx+2,(int)sy+14,2,8,{150,148,140,255}); DrawRectangle((int)sx+6,(int)sy+14,2,8,{150,148,140,255});
 }
 static void RoomReactor(const Room& rm){
+  // the alembic: a human drive that splits Essence into the five elements and burns them in turn
   float bx=rm.r.x+RD.x, by=rm.r.y, x1=rm.r.x+rm.r.width, y1=rm.r.y+rm.r.height;
-  float cx=(bx+x1)/2, top=by+12, bot=y1-14; float pul=0.75f+0.25f*sinf(T*2.4f);
-  DrawCircleGradient((int)cx,(int)((top+bot)/2),40,ColorAlpha(P::shock,0.18f*pul),ColorAlpha(P::shock,0));
-  for(int y=(int)top;y<(int)bot;y++){ float t=fmodf((y-top)/(bot-top)-T*0.5f,1.f); if(t<0) t+=1; Color c=Mix({40,140,200,255},{200,250,255,255},(0.5f+0.5f*sinf(t*6.28f*2))*pul); DrawRectangle((int)cx-6,y,12,1,c); DrawPixel((int)cx-6,y,Sh(c,0.6f)); DrawPixel((int)cx+5,y,Sh(c,0.6f)); }
-  for(float y=top;y<bot;y+=14){ DrawEllipse((int)cx,(int)y,11,3,{70,76,88,255}); DrawEllipseLines((int)cx,(int)y,11,3,{120,126,140,255}); }
-  DrawRectangle((int)bx,(int)top+20,(int)(cx-bx-11),4,{80,60,50,255}); DrawRectangle((int)cx+11,(int)top+46,(int)(x1-cx-11),4,{80,60,50,255});
-  DrawRectangle((int)cx-14,(int)bot,28,6,{50,54,62,255});
+  float cx=(bx+x1)/2, top=by+14, bot=y1-14; float pul=0.75f+0.25f*sinf(T*2.4f);
+  static const Color EL5[5]={{255,120,50,255},{70,150,255,255},{210,214,224,255},{110,210,90,255},{200,150,80,255}}; // fire water metal wood earth
+  int cur=((int)(T*0.8f))%5; Color glow=EL5[cur];
+  DrawCircleGradient((int)cx,(int)((top+bot)/2),40,ColorAlpha(glow,0.16f*pul),ColorAlpha(glow,0));
+  // glass column with the burning element rising through it
+  for(int y=(int)top;y<(int)bot;y++){ float t=fmodf((y-top)/(bot-top)-T*0.5f,1.f); if(t<0) t+=1; int e=(cur+(int)(t*5))%5;
+    Color c=Mix(Sh(EL5[e],0.55f),Mix(EL5[e],WHITE,0.5f),(0.5f+0.5f*sinf(t*6.28f*2))*pul); DrawRectangle((int)cx-5,y,10,1,c); DrawPixel((int)cx-6,y,{170,180,190,255}); DrawPixel((int)cx+5,y,{120,128,140,255}); }
+  // bronze bands, each set with one element's stone
+  int k=0; for(float y=top+4;y<bot;y+=16,k++){ DrawEllipse((int)cx,(int)y,10,3,{120,86,46,255}); DrawEllipseLines((int)cx,(int)y,10,3,{196,150,80,255}); DrawRectangle((int)cx+8,(int)y-1,3,3,EL5[k%5]); }
+  // bulb on top, retort pipes, firebox below
+  DrawCircle((int)cx,(int)top-2,7,{60,66,76,255}); DrawCircle((int)cx,(int)top-2,5,Mix(glow,WHITE,0.3f*pul)); DrawCircleLines((int)cx,(int)top-2,7,{196,150,80,255});
+  DrawLineEx({cx+6,top-4},{x1-2,top+10},2,{150,110,60,255}); DrawLineEx({bx,top+40},{cx-10,top+34},2,{150,110,60,255});
+  DrawRectangle((int)cx-14,(int)bot,28,6,{50,46,44,255}); for(int i=0;i<4;i++) DrawRectangle((int)cx-10+i*6,(int)bot+2,3,2,Mix({255,120,40,255},{255,220,120,255},0.5f+0.5f*sinf(T*9+i)));
 }
 
 static void Drone(bool front){
@@ -636,7 +699,7 @@ static void ScreenShip(){
     {"QUARTERS","Codex: lore, races, classes, items, bestiary.",{150,198,108,54},{255,200,130,255}},
     {"AIRLOCK",canDeploy?"Deploy to the current destination.":"Nothing to board here. Travel first.",{84,164,52,88},{255,120,90,255}},
   };
-  Room reactor{"REACTOR","",{390,134,72,118},P::shock};
+  Room reactor{"ALEMBIC","",{390,134,72,118},{230,180,100,255}};
   Planet();
   for(int i=0;i<3;i++) DrawCircleGradient(200+i*170,120+i*30,90,ColorAlpha(i%2?Color{90,60,140,255}:Color{40,70,130,255},0.07f),ColorAlpha(BLACK,0));
   Drone(false); Engines(); HullBody(); TopDeck();
@@ -698,19 +761,25 @@ static void ScreenShip(){
 
 // ================================================================ star map
 static void ScreenStarmap(){
-  ClearBackground({6,7,10,255}); Stars(4);
+  SceneSystem(T,pc.sector);
+  DrawRectangleGradientV(0,0,VW,40,ColorAlpha(BLACK,0.6f),BLANK);
   Title("SECTOR "+std::to_string(pc.sector)+" OF 3",16,10,20);
   Tx("Fuel "+std::to_string(pc.fuel)+"   Each jump costs 1 fuel. Reach the Ward Gate to break through.",180,16,P::dim);
   Node& cur=NODES[pc.node];
-  for(auto& n:NODES) for(int l:n.links){ Node& m=NODES[l]; bool act=(&n==&cur); DrawLineEx({n.x,n.y},{m.x,m.y},act?2.f:1.f,act?ColorAlpha(P::acc,0.8f):ColorAlpha(P::line,0.8f)); }
+  for(auto& n:NODES) for(int l:n.links){ Node& m=NODES[l]; bool act=(&n==&cur);
+    if(act){ DrawLineEx({n.x,n.y},{m.x,m.y},3.f,ColorAlpha({255,70,170,255},0.25f)); DrawLineEx({n.x,n.y},{m.x,m.y},1.5f,ColorAlpha({255,120,200,255},0.9f)); }
+    else { float L=sqrtf((m.x-n.x)*(m.x-n.x)+(m.y-n.y)*(m.y-n.y)); for(float d=0;d<L;d+=5){ float u=d/L, u2=std::min(1.f,(d+3)/L); DrawLineEx({n.x+(m.x-n.x)*u,n.y+(m.y-n.y)*u},{n.x+(m.x-n.x)*u2,n.y+(m.y-n.y)*u2},1,ColorAlpha({150,120,80,255},0.55f)); } } }
   int hov=-1;
   for(size_t i=0;i<NODES.size();i++){
     Node& n=NODES[i]; bool reach=false; for(int l:cur.links) if(l==(int)i) reach=true;
-    Color c = n.type==N_GATE?P::blood: n.type==N_HIVE?P::toxic: n.type==N_TRADER?P::gold: n.type==N_BEACON?P::shock: n.type==N_STATION?Color{110,140,200,255}: n.type==N_OUTPOST?P::acc: P::steel;
+    Color c = n.type==N_GATE?Color{230,60,50,255}: n.type==N_HIVE?P::toxic: n.type==N_TRADER?P::gold: n.type==N_BEACON?Color{255,90,60,255}: n.type==N_STATION?Color{150,190,230,255}: n.type==N_OUTPOST?P::acc: n.type==N_START?Color{220,220,214,255}: P::steel;
     float r = n.type==N_GATE?11:8; bool h=CheckCollisionPointCircle(MV,{n.x,n.y},r+4); if(h) hov=(int)i;
-    if(reach){ DrawCircleLines((int)n.x,(int)n.y,r+4+sinf(T*4)*1.5f,P::acc); }
-    DrawCircle((int)n.x,(int)n.y,r,n.cleared?ColorAlpha(c,0.35f):c); DrawCircleLines((int)n.x,(int)n.y,r,BLACK);
-    const char* g[]={"M","R","S","O","!","$","?","G"}; TxC(g[n.type],n.x,n.y-4,BLACK);
+    if(reach){ DrawCircleGradient((int)n.x,(int)n.y,r+10,ColorAlpha({255,70,170,255},0.22f+0.08f*sinf(T*4)),BLANK); DrawCircleLines((int)n.x,(int)n.y,r+4+sinf(T*4)*1.5f,{255,90,180,255}); }
+    // a bronze medallion with the place's pictogram
+    DrawCircle((int)n.x,(int)n.y,r+1,{14,12,12,255}); DrawRing({n.x,n.y},r-1.5f,r+0.5f,0,360,28,n.cleared?Color{80,64,44,255}:Color{176,130,70,255});
+    DrawCircle((int)n.x,(int)n.y,r-2,n.cleared?Color{20,19,20,255}:Color{26,22,24,255});
+    if(h) DrawRing({n.x,n.y},r-1.5f,r+0.5f,0,360,28,{255,220,150,255});
+    NodeGlyph(n.type,n.x,n.y,n.cleared?ColorAlpha(c,0.4f):c,T);
     if((int)i==pc.node){ DrawPerson(RaceLook(pc.race),n.x-12,n.y-36+sinf(T*3)*2,CLASSES[pc.cls].col); }
     TxC(n.cleared&&n.type!=N_START?"cleared":"",n.x,n.y+r+3,P::faint);
     if(h&&reach&&LCLK){ EatClick(); Jump((int)i); return; }
@@ -719,13 +788,15 @@ static void ScreenStarmap(){
     PanelR({x,y,190,64},{14,15,18,240},P::acc); Tx(n.name,x+6,y+6,P::ink); Tx(NODE_NAME[n.type],x+6,y+18,P::gold);
     if(n.type!=N_TRADER&&n.type!=N_BEACON&&n.type!=N_START) { Tx(string("Hostiles: ")+FACTION_NAME[n.faction],x+6,y+30,P::dim); Tx("Threat: "+string(n.col+pc.sector*2,'*'),x+6,y+42,P::blood); }
     else Tx(n.type==N_TRADER?"Buy and sell gear.":n.type==N_BEACON?"Something is calling.":"",x+6,y+30,P::dim); }
-  Tx("M Grey Mare  R ruin  S spire  O outpost  ! lab  $ trader  ? call  G gate",16,342,P::faint);
+  { static const char* LG[]={"Grey Mare","Ruin","Spire","Outpost","Bloom Lab","Trader","Call","Ward Gate"};
+    static const Color LC[]={{200,200,200,255},{122,130,142,255},{110,140,200,255},{224,98,46,255},{134,186,60,255},{224,186,82,255},{255,90,60,255},{170,34,30,255}};
+    DrawRectangle(8,334,516,20,ColorAlpha(BLACK,0.55f)); float lx=18; for(int i=0;i<8;i++){ NodeGlyph(i,lx,344,LC[i],T); Tx(LG[i],lx+9,339,P::dim); lx+=18+TW(LG[i]); } }
   if(Btn({540,332,88,22},"Back to ship")||IsKeyPressed(KEY_ESCAPE)) gs=GS_SHIP;
 }
 
 // ================================================================ event / brief / result
 static void ScreenEvent(){
-  ClearBackground(P::bg); Stars(60);
+  SceneSpires(T,0.6f);
   const EvDef& e=EVENTS[evId];
   PanelR({60,40,520,280});
   Title(e.title,76,52,20);
@@ -735,7 +806,7 @@ static void ScreenEvent(){
   else { TxWrap(evResult,76,y,488,P::gold,12); if(Btn({440,288,124,22},"Continue")) Arrive(); }
 }
 static void ScreenBrief(){
-  ClearBackground(P::bg); Stars(10);
+  SceneSpires(T,0.6f);
   Node& n=NODES[pc.node];
   PanelR({60,40,520,280});
   Title(n.name,76,52,20);
@@ -749,7 +820,7 @@ static void ScreenBrief(){
   if(Btn({76,288,120,22},"Back to ship")) gs=GS_SHIP;
 }
 static void ScreenResult(){
-  ClearBackground(P::bg); Stars(30);
+  SceneSpires(T,0.6f);
   PanelR({120,60,400,240});
   Title(resultOK?"MISSION COMPLETE":"MISSION ABORTED",136,74,20);
   float y=110;
@@ -762,7 +833,7 @@ static void ScreenResult(){
   if(Btn({380,266,124,22},"Return to ship")){ gs=GS_SHIP; SaveGame(); }
 }
 static void ScreenEnd(bool win){
-  ClearBackground(P::bg); Stars(win?10:2);
+  SceneSpires(T,win?0.35f:0.7f);
   PanelR({80,40,480,280});
   Title(win?"EVERY SPIRE SAW IT":"YOUR RUN ENDS",96,54,20);
   int h=TxWrap(win?LORE_ENDING:("Captain "+pc.name+" - "+deathCause+".\n\nThe Grey Mare drifts on without you, its lanterns still lit, waiting for the next salvage crew to find it."),96,86,448,P::ink,12);
@@ -850,6 +921,7 @@ static void DrawMission3DOverlay(){
   if(R3D_On()) DrawRectangleGradientV(0,0,VIEW_W,20,ColorAlpha(BLACK,0.5f),BLANK);
   else { DrawRectangleGradientV(0,0,VIEW_W,24,ColorAlpha(BLACK,0.6f),BLANK); DrawRectangleGradientV(0,VIEW_H-24,VIEW_W,24,BLANK,ColorAlpha(BLACK,0.6f));
     DrawRectangleGradientH(0,0,24,VIEW_H,ColorAlpha(BLACK,0.6f),BLANK); DrawRectangleGradientH(VIEW_W-24,0,24,VIEW_H,BLANK,ColorAlpha(BLACK,0.6f)); }
+  BloomOverlay(pc.bloom,(float)VIEW_W,(float)VIEW_H,T);
   MissionBanner();
   { const char* hint=R3D_On()?"[Z][C] rotate  wheel zoom  F3 pixel view":"F3 3D view"; Tx(hint,VIEW_W-TW(hint)-6,VIEW_H-11,ColorAlpha(P::faint,0.8f)); }
 }
@@ -865,14 +937,8 @@ static void DrawMissionWorld(){
   float ox=floorf((camX-sx)*2)/2, oy=floorf((camY-sy)*2)/2; pxOX=ox; pxOY=oy;
   int x0=std::max(0,(int)(ox/16)-1), y0=std::max(0,(int)(oy/16)-1), x1=std::min(MW-1,(int)((ox+VIEW_W)/16)+1), y1=std::min(MH-1,(int)((oy+VIEW_H)/16)+2);
   int R=pc.st[ST_SIGHT]; if(!MS.lights) R=std::max(3,R-3);
-  // space: two parallax star layers behind the hull
-  for(int L=0;L<2;L++){ float par=L?0.3f:0.6f, sox=ox*par, soy=oy*par;
-    for(int cy=(int)floorf(soy/16)-1;cy<=(int)floorf((soy+VIEW_H)/16)+1;cy++) for(int cx=(int)floorf(sox/16)-1;cx<=(int)floorf((sox+VIEW_W)/16)+1;cx++){
-      uint32_t h=Hash(cx*7+1+L*977,cy*13+5); if(h%(L?3:5)) continue;
-      float scx=cx*16+(h%32)/2.f-sox, scy=cy*16+((h>>8)%32)/2.f-soy; int mx=(int)floorf((scx+ox)/16), my=(int)floorf((scy+oy)/16);
-      if(InB(mx,my)&&At(mx,my).t!=T_SPACE&&At(mx,my).seen) continue;
-      unsigned char bb=(unsigned char)((L?45:80)+(h>>12)%120*(0.7f+0.3f*sinf(T*1.5f+h%97))); float sz=(h>>20)%9==0?1.f:0.5f;
-      DrawRectangleRec({scx,scy,sz,sz},{bb,bb,(unsigned char)std::min(255,bb+30),255}); } }
+  // beyond the map edge: the sky of wherever this job is (Undertier rain, Spire clouds, Overgrowth motes, Cinder's glow, Pale ash, the Well's script-rings)
+  EnvBackdrop(MS.env,(float)VIEW_W,(float)VIEW_H,T,ox*0.5f,oy*0.5f,0.5f);
   auto shadeAt=[&](int x,int y,const Cell& c)->Color{ float b; if(c.vis){ float d=sqrtf((float)((x-p.x)*(x-p.x)+(y-p.y)*(y-p.y)))/std::max(1,R); b=1-0.6f*powf(d,1.5f); if(!MS.lights) b*=0.68f; b=std::max(0.3f,b); } else b=0.2f; return Shade(b); };
   // tiles
   for(int y=y0;y<=y1;y++) for(int x=x0;x<=x1;x++){
@@ -1259,8 +1325,16 @@ static void OvLevel(){
   pc.pendingLevels=0;
   static float lastT=-9; bool fresh= T-lastT>0.12f; lastT=T; // the key that opened it must not also close it
   const ClassDef& c=CLASSES[pc.cls]; const SubDef& sd=c.sub[pc.sub];
-  DrawRectangle(0,0,VW,VH,{6,7,10,255});
-  for(int i=0;i<40;i++) DrawPixel((int)(H1(i)*VW),(int)(H1(i+99)*VH),ColorAlpha(WHITE,0.25f));
+  DrawRectangle(0,0,VW,VH,{10,8,12,255});
+  { // the alchemist's wheel: five elements, the generating cycle round the rim and the controlling star inside
+    static const Color EL5[5]={{255,120,50,255},{110,210,90,255},{200,150,80,255},{210,214,224,255},{70,150,255,255}}; // fire wood earth metal water
+    Vector2 c{VW/2.f,196}; float R=128; Vector2 pt[5]; for(int i=0;i<5;i++){ float a=-1.5708f+i*1.2566f+T*0.02f; pt[i]={c.x+cosf(a)*R,c.y+sinf(a)*R*0.82f}; }
+    DrawRing(c,R*0.98f,R,0,360,64,ColorAlpha({150,110,60,255},0.12f));
+    for(int i=0;i<5;i++){ DrawLineEx(pt[i],pt[(i+1)%5],1,ColorAlpha(EL5[i],0.10f)); DrawLineEx(pt[i],pt[(i+2)%5],1,ColorAlpha(EL5[i],0.06f));
+      DrawCircleGradient((int)pt[i].x,(int)pt[i].y,26,ColorAlpha(EL5[i],0.07f),BLANK); DrawCircleLines((int)pt[i].x,(int)pt[i].y,12,ColorAlpha(EL5[i],0.16f)); }
+    // Ninefold script running down both margins
+    for(int col=0;col<2;col++) for(int k=0;k<26;k++){ float x= col? VW-12.f : 4.f, y=36+k*12; uint32_t h=Hash((uint32_t)k,(uint32_t)col+5);
+      for(int j=0;j<3;j++) if((h>>j)&1) DrawRectangle((int)x+j*3,(int)y+(int)((h>>(j+4))%6),2,1,ColorAlpha({110,230,170,255},0.18f)); DrawRectangle((int)x+3,(int)y,1,8,ColorAlpha({110,230,170,255},0.10f)); } }
   PanelR({0,0,VW,30},P::panel,P::line);
   Title("TALENTS",10,6,20);
   Tx(c.name+" / "+sd.name+"   Lv "+std::to_string(pc.lvl),112,11,c.col);
@@ -1282,7 +1356,7 @@ static void OvLevel(){
     Color bg= rk>0? Mix(P::panel,c.col,0.22f) : P::panel; if(h) bg=Mix(bg,WHITE,0.06f);
     DrawRectangleRec(r,bg);
     Color bc= rk>=n.maxr? c.col : can? (fmodf(T,1)<0.6f?P::gold:Mix(P::gold,P::panel,0.5f)) : rk>0? Mix(c.col,P::line,0.4f) : P::line;
-    DrawRectangleLinesEx(r,1,bc); if(n.kind==TN_SKILL) DrawRectangleLinesEx({r.x-2,r.y-2,r.width+4,r.height+4},1,ColorAlpha(bc,0.5f));
+    DrawRectangleLinesEx(r,1,bc); Ornament(r,rk>0?Color{200,150,80,255}:Color{120,90,52,255}); if(n.kind==TN_SKILL) DrawRectangleLinesEx({r.x-2,r.y-2,r.width+4,r.height+4},1,ColorAlpha(bc,0.5f));
     const char* tag= n.kind==TN_SKILL?"NEW": n.kind==TN_UP?"UP": n.kind==TN_STAT?"+":"PERK";
     Color tc= n.kind==TN_SKILL?P::gold: n.kind==TN_UP?P::shock: n.kind==TN_STAT?P::good:P::psi;
     DrawRectangle((int)x+1,(int)y+1,26,bh-2,ColorAlpha(tc,rk>0?0.35f:0.15f)); TxC(tag,x+14,y+bh/2-4,tc);

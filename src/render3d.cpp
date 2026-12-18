@@ -1110,8 +1110,7 @@ void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,c
   BeginTextureMode(RT);
   ClearBackground({3,4,7,255});
   { const EnvLook& E0=EL(); DrawRectangleGradientV(0,0,rw*scale,rh*scale,{(unsigned char)(E0.fog.r/2),(unsigned char)(E0.fog.g/2),(unsigned char)(E0.fog.b/2),255},{2,3,6,255}); }
-  { int W=rw*scale, H=rh*scale; for(int i=0;i<260;i++){ uint32_t h=Hash(i*7+1,i*13+5); float sx=fmodf((h%4000)/4000.f*W*2+camYaw*W*0.3f,(float)W*2)-W*0.5f, sy=fmodf(((h>>12)%3000)/3000.f*H*1.5f+camPitch*H*0.4f,(float)H*1.5f)-H*0.25f;
-      unsigned char b=(unsigned char)(70+h%150*(0.7f+0.3f*sinf(TT*1.3f+i))); DrawRectangle((int)sx,(int)sy,scale>2?2:1,scale>2?2:1,{b,b,(unsigned char)std::min(255,b+30),255}); } }
+  { int W=rw*scale, H=rh*scale; EnvBackdrop(MS.env,(float)W,(float)H,TT,camYaw*W*0.3f,-camPitch*H*0.4f,(float)scale); }
   rlSetClipPlanes(0.5,90.0); // default near plane (0.01) wastes almost all depth precision
   BeginMode3D(CAM);
   BeginShaderMode(SH); rlDisableBackfaceCulling();
