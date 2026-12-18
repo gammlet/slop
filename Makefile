@@ -5,6 +5,12 @@ RAYLIB   := vendor/raylib/src
 INC      := -I$(RAYLIB)
 SRC      := $(wildcard src/*.cpp)
 OBJ      := $(SRC:src/%.cpp=build/%.o)
+# engine: model/level/data code shared by the game (--mod/--level) and the editor
+ENG_CORE := engine/vmodel.cpp engine/json.cpp engine/gamedata.cpp engine/level.cpp engine/modhooks.cpp
+ENG_CORE_OBJ := $(ENG_CORE:engine/%.cpp=build/eng/%.o)
+ENG_ED   := engine/ui.cpp engine/ed_model.cpp engine/ed_level.cpp engine/ed_data.cpp engine/playtest.cpp engine/editor_main.cpp
+ENG_ED_OBJ := $(ENG_ED:engine/%.cpp=build/eng/%.o)
+GAME_NOMAIN := $(filter-out build/main.o,$(OBJ))
 UNAME    := $(shell uname -s)
 
 ifeq ($(UNAME),Darwin)
@@ -27,8 +33,19 @@ build/render3d.o: src/chars3d.inc
 build:
 	mkdir -p build
 
-voidhaul: $(RAYLIB)/libraylib.a $(OBJ)
-	$(CXX) $(OBJ) -o $@ $(LIBS)
+voidhaul: $(RAYLIB)/libraylib.a $(OBJ) $(ENG_CORE_OBJ)
+	$(CXX) $(OBJ) $(ENG_CORE_OBJ) -o $@ $(LIBS)
+
+build/eng/%.o: engine/%.cpp src/core.h $(wildcard engine/*.h) | build/eng
+	$(CXX) $(CXXFLAGS) $(INC) -c $< -o $@
+
+build/eng:
+	mkdir -p build/eng
+
+# level / model / data editor (links the game's rules + renderer, everything except main.cpp)
+editor: voidhaul_editor
+voidhaul_editor: $(RAYLIB)/libraylib.a $(GAME_NOMAIN) $(ENG_CORE_OBJ) $(ENG_ED_OBJ)
+	$(CXX) $(GAME_NOMAIN) $(ENG_CORE_OBJ) $(ENG_ED_OBJ) -o $@ $(LIBS)
 
 # macOS .app bundle (what you'd upload to Steam for Mac)
 app: voidhaul
@@ -44,6 +61,6 @@ trailer: voidhaul
 	./build/encode_trailer build/trailer build/trailer/audio.wav build/voidhaul_trailer.mp4 30
 
 clean:
-	rm -rf build voidhaul Voidhaul.app
+	rm -rf build voidhaul voidhaul_editor Voidhaul.app
 
-.PHONY: all clean app
+.PHONY: all clean app editor

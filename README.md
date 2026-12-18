@@ -20,6 +20,21 @@ Self-test (hidden window, plays a mission with a random bot and writes screensho
 
 Saves: `~/Library/Application Support/Voidhaul/save.txt` (macOS), `%APPDATA%\Voidhaul` (Windows), `~/.local/share/voidhaul` (Linux).
 
+## Engine + editor (make your own VOIDHAUL)
+
+```
+make editor && ./voidhaul_editor            # project folder ./mod (or --project DIR)
+./voidhaul_editor --selftest                # headless: model -> OBJ -> reload, data JSON, level, play-test turns
+./voidhaul --mod mod --level mod/levels/demo.vlvl   # play an editor level in the full game
+```
+
+- **Model [F1]**: build models from the game's primitives (box, bevelled box, cylinder/cone, sphere, lathe, imported OBJ). Each part has a colour, glow and translucency. Includes an orbit camera, snapping, move/rotate/scale tools, duplicate/mirror/delete and undo. Saves `.vmdl` and exports `.obj` + `.mtl`. Name a model `prop_<prop>` or `unit_<enemy>` (or set an enemy's `"model"`) to replace the game's art.
+- **Level [F2]**: paint tiles, room themes and props; place enemies, decorations (your models), the player start and extraction; set the environment and objective. Switch between a 2D map in the game's pixel art and a 3D preview.
+- **Data [F3]**: edit items, enemies and classes as JSON (forms in the editor, or any text editor). Entries override built-ins by name, and new names add content.
+- **Play [F5]**: runs the level with the game's real combat rules, AI and 3D renderer.
+
+See `engine/DESIGN.md` for the design and file formats.
+
 ## Code map
 
 | File | What |

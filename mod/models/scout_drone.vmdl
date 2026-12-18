@@ -1,0 +1,10 @@
+# VOIDHAUL model - one part per line. Units: 1 = one tile; models stand on y=0 and face +z.
+vmodel 1
+name scout_drone
+part type=sphere pos=0,0.75,0 rot=0,0,0 size=0.42,0.26,0.42 col=110,118,132,255 glow=0 sides=16
+part type=sphere pos=0,0.75,0.19 rot=0,0,0 size=0.12,0.12,0.08 col=255,50,40,255 glow=1 sides=14
+part type=cyl pos=0,0.75,0 rot=0,0,0 size=0.62,0.04,0.62 col=60,62,72,255 glow=0 sides=18 taper=1
+part type=cyl pos=-0.34,0.82,0 rot=0,0,0 size=0.22,0.02,0.22 col=170,180,190,140 glow=0 sides=12 taper=1
+part type=cyl pos=0.34,0.82,0 rot=0,0,0 size=0.22,0.02,0.22 col=170,180,190,140 glow=0 sides=12 taper=1
+part type=cyl pos=0.08,1,-0.05 rot=0,0,0 size=0.02,0.2,0.02 col=200,200,200,255 glow=0 sides=12 taper=0.3
+part type=sphere pos=0.08,1.11,-0.05 rot=0,0,0 size=0.04,0.04,0.04 col=120,255,140,255 glow=1 sides=14

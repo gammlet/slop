@@ -17,6 +17,7 @@ static int PASS=0; enum{K_SOLID,K_EMIT,K_TRANS};
 static vector<float> UYAW, UWALK; static float DOORA[MW*MH];
 static float TT=0;
 
+bool (*R3D_PropHook)(int x,int y,int pass)=nullptr; bool (*R3D_UnitHook)(int unit,int pass)=nullptr; void (*R3D_SceneHook)(int pass)=nullptr;
 bool R3D_On(){ return on3d; }
 void R3D_Set(bool v){ on3d=v; }
 
@@ -444,7 +445,7 @@ static void DrawProp(int x,int y){
   // tall furniture between the camera and the player is squashed, like the cut walls
   bool tall= c.p==PR_TANK||c.p==PR_SHELF||c.p==PR_BUNK||c.p==PR_MACHINE||c.p==PR_LOCKER||c.p==PR_CONSOLE||c.p==PR_PLANTER;
   bool squash= tall&&Cut(cx,cz); if(squash) Push(0,0,0,0,1,0.4f,1);
-  DrawPropBody(c,x,y,cx,cz,near,h);
+  if(!(R3D_PropHook&&R3D_PropHook(x,y,PASS))) DrawPropBody(c,x,y,cx,cz,near,h);
   if(squash) Pop();
 }
 static void DrawPropBody(const Cell& c,int x,int y,float cx,float cz,bool near,uint32_t h){
@@ -790,6 +791,7 @@ void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,c
       DrawTile(x,y); DrawProp(x,y); DrawHazards(x,y); }
     NearD=0;
     curVis=1;
+    if(R3D_SceneHook) R3D_SceneHook(PASS);
     // breaches
     for(auto& br:BREACHES) if(At(br.x,br.y).seen&&fmodf(TT,0.6f)<0.3f) Box(br.x+0.5f,0.7f,br.y+0.5f,1.05f,1.4f,1.05f,{255,40,30,60},K_TRANS);
     // targeting area + hover + path
@@ -812,7 +814,8 @@ void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,c
       bool cloak= i==0&&pc.buff[B_CLOAK];
       int savedPass=PASS; if(cloak&&PASS!=K_TRANS){ Pop(); flashK=0; continue; }
       if(cloak) PASS=K_SOLID; // draw solids during the translucent pass, with alpha
-      if(look>=0||u.def==E_HUNTER){
+      if(R3D_UnitHook&&R3D_UnitHook((int)i,PASS)){}
+      else if(look>=0||u.def==E_HUNTER){
         Hum h= look>=0? HumFor(look,CLASSES[pc.cls].col) : HumFor(LK_CHASSIS,WHITE);
         if(u.def==E_HUNTER){ h.cloth={40,42,48,255}; h.skin={60,64,72,255}; h.pants={40,42,48,255}; h.eye={255,40,30,255}; h.blades=true; }
         WStat w=UnitWeapon(u); h.gun= !w.melee&&u.def!=E_HUNTER;
@@ -849,6 +852,9 @@ void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,c
   EndTextureMode();
 }
 
+Shader R3D_GetShader(){ if(!ready) R3D_Init(); return SH; }
+Color R3D_Shade(Color c){ return F(c); }
+void R3D_SetCamera(Vector3 target,float yaw,float pitch,float dist){ camTgt=target; camYaw=camYawT=yaw; camPitch=pitch; camDist=dist; }
 void R3D_DrawToScreen(Rectangle dst){ if(rtScale) DrawTexturePro(RT.texture,{0,0,(float)RT.texture.width,-(float)RT.texture.height},dst,{0,0},0,WHITE); }
 
 Vector2 R3D_Project(Vector3 w,bool* onScreen){

@@ -7,3 +7,5 @@ settings.txt
 *.o
 *.a
 shots*/
+voidhaul_editor
+mod/export/

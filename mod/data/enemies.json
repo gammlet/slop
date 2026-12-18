@@ -1,0 +1,6 @@
+{
+  "_help": "Entries override built-in enemies by name; a new name adds an enemy (copied from \"base\"). \"model\" names a file in models/ (without .vmdl). Use Export defaults in the Data tab to get the full built-in table.",
+  "enemies": [
+    {"name": "Scout Drone", "base": "Sentry Drone", "desc": "A cheap flying spotter built in the VOIDHAUL engine's model editor.", "hp": 9, "acc": 70, "dmin": 2, "dmax": 4, "xp": 6, "model": "scout_drone"}
+  ]
+}

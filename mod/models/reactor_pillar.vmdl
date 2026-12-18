@@ -1,0 +1,11 @@
+# VOIDHAUL model - one part per line. Units: 1 = one tile; models stand on y=0 and face +z.
+vmodel 1
+name reactor_pillar
+part type=bevel pos=0,0.08,0 rot=0,0,0 size=0.8,0.16,0.8 col=70,74,84,255 glow=0 bevel=0.15
+part type=lathe pos=0,0.75,0 rot=0,0,0 size=0.6,1.2,0.6 col=96,104,118,255 glow=0 sides=16 prof=0.34:0,0.36:0.08,0.22:0.16,0.2:0.84,0.36:0.92,0.3:1
+part type=cyl pos=0,0.75,0 rot=0,0,0 size=0.18,0.62,0.18 col=90,220,255,255 glow=1 sides=10 taper=1
+part type=cyl pos=0,0.75,0 rot=0,0,0 size=0.3,0.66,0.3 col=150,220,255,90 glow=0 sides=16 taper=1
+part type=box pos=0.33,0.75,0 rot=0,0,0 size=0.05,0.7,0.05 col=50,52,60,255 glow=0
+part type=box pos=-1.44248e-08,0.75,0.33 rot=0,0,0 size=0.05,0.7,0.05 col=50,52,60,255 glow=0
+part type=box pos=-0.33,0.75,-2.88495e-08 rot=0,0,0 size=0.05,0.7,0.05 col=50,52,60,255 glow=0
+part type=box pos=3.93521e-09,0.75,-0.33 rot=0,0,0 size=0.05,0.7,0.05 col=50,52,60,255 glow=0

@@ -311,6 +311,11 @@ void R3D_Render(int scale,int hx,int hy,const vector<std::pair<int,int>>& path,c
 void R3D_DrawToScreen(Rectangle dst); Vector2 R3D_Project(Vector3 w,bool* onScreen); bool R3D_Pick(Vector2 mv,int& tx,int& ty);
 void R3D_Cine(bool on,Vector3 pos,Vector3 tgt,float fov); void R3D_FixedDt(float dt);
 float R3D_UnitTop(int i); void R3D_Turn(int d); void R3D_Zoom(float d); Image R3D_Snapshot();
+// engine/mod hooks (null = built-in art). pass: 0 solid, 1 emissive, 2 translucent. Prop/unit hooks return true when they drew
+// the thing themselves (built-in art is then skipped); the prop hook is called at the tile origin, the unit hook inside the unit's transform.
+extern bool (*R3D_PropHook)(int x,int y,int pass); extern bool (*R3D_UnitHook)(int unit,int pass); extern void (*R3D_SceneHook)(int pass);
+Shader R3D_GetShader(); Color R3D_Shade(Color c); // the lighting shader, and fog-of-war/hit-flash tint for hook drawing
+void R3D_SetCamera(Vector3 target,float yaw,float pitch,float dist); // jump the mission camera (editor preview)
 
 // ---------------------------------------------------------------- cybernetics
 enum CyberAb{CA_NONE,CA_DASH,CA_LEAP,CA_SPRINT,CA_PUNCH,CA_GRAPPLE,CA_LASH,CA_CANNON,CA_OVERCLOCK,CA_NANOHEAL,CA_PULSE,CA_THERMAL,CA_SMARTLINK,CA_CLOAK,CA_COUNT};

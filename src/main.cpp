@@ -1,5 +1,6 @@
 // VOIDHAUL - screens, ship hub, star map, events, mission UI, saves, main loop
 #include "core.h"
+#include "../engine/modhooks.h"
 #include <fstream>
 #include <sstream>
 #include <sys/stat.h>
@@ -95,7 +96,9 @@ void GenSector(){
 // ================================================================ save / load
 static void WriteInst(std::ostream& o,const Inst& i){ o<<i.id<<" "<<i.n<<" "<<i.mag<<" "; }
 static bool FitsSlot(int id,int s);
+static bool levelMode=false; // --level: a custom level from the engine; never touches the real save
 static void SaveGame(){
+  if(levelMode) return;
   std::ofstream f(SavePath()); if(!f) return;
   f<<"VOIDHAUL1\n"<<pc.name<<"\n";
   f<<pc.race<<" "<<pc.cls<<" "<<pc.sub<<" "<<pc.lvl<<" "<<pc.xp<<" "<<pc.hp<<" "<<pc.credits<<" "<<pc.fuel<<" "<<pc.ammo<<" "<<pc.sector<<" "<<pc.node<<" "<<pc.seed<<" "<<pc.kills<<" "<<pc.missions<<" "<<pc.aw<<" "<<pc.shopSeed<<"\n";
@@ -171,10 +174,10 @@ void MissionComplete(bool ok){
   if(ok){ int saved=0; for(size_t i=1;i<U.size();i++) if(U[i].alive&&U[i].def==E_SURVIVOR&&U[i].team==2) saved++;
     if(saved){ MS.reward+=60*saved; GainXP(20*saved); }
     resultCredits=MS.reward; pc.credits+=MS.reward; n.cleared=true; pc.missions++; int bx=30+MS.depth*10; GainXP(bx); resultXP+=bx;
-    if(n.type==N_GATE){ pc.sector++; if(pc.sector>3){ gs=GS_VICTORY; std::remove(SavePath().c_str()); return; } GenSector(); pc.node=0; } }
+    if(n.type==N_GATE){ pc.sector++; if(pc.sector>3){ gs=GS_VICTORY; if(!levelMode) std::remove(SavePath().c_str()); return; } GenSector(); pc.node=0; } }
   pc.shopSeed++; Recalc(); gs=GS_RESULT; ov=OV_NONE;
 }
-void GameOver(const string& cause){ if(gs==GS_GAMEOVER||trailerOn) return; deathCause=cause; gs=GS_GAMEOVER; ov=OV_NONE; std::remove(SavePath().c_str()); }
+void GameOver(const string& cause){ if(gs==GS_GAMEOVER||trailerOn) return; deathCause=cause; gs=GS_GAMEOVER; ov=OV_NONE; if(!levelMode) std::remove(SavePath().c_str()); }
 void OpenTerminal(int x,int y){ termX=x; termY=y; ov=OV_TERM; }
 void OpenLoot(int x,int y){ lootX=x; lootY=y; ov=OV_LOOT; }
 
@@ -1611,7 +1614,17 @@ int main(int argc,char** argv){
   target=LoadRenderTexture(VW,VH); SetTextureFilter(target.texture,TEXTURE_FILTER_POINT);
   for(auto& s:STARS){ s.x=(float)frng.range(0,VW); s.y=(float)frng.range(0,VH); s.s=(float)frng.range(4,60); s.b=(float)frng.range(60,230); }
   if(!recDir.empty()){ RunTrailer(true,recDir); CloseWindow(); return 0; }
-  if(!autotest&&(forceTrailer||!introSeen)) wantTrailer=true;
+  // engine mods: --mod DIR loads JSON data + models, --level FILE plays a level made in the editor
+  { string modDir, levelFile; for(int i=1;i+1<argc;i++){ if(string(argv[i])=="--mod") modDir=argv[i+1]; if(string(argv[i])=="--level") levelFile=argv[i+1]; }
+    if(!modDir.empty()) printf("%s\n",MOD_LoadIntoGame(modDir).c_str());
+    if(!levelFile.empty()){ Level lv; string err;
+      if(!LV_Load(lv,levelFile,&err)){ fprintf(stderr,"VOIDHAUL: %s\n",err.c_str()); CloseWindow(); return 1; }
+      levelMode=true; LV_MakeCharacter(0,0,0); GenSector(); pc.node=0;
+      if(!LV_Apply(lv,&err)){ fprintf(stderr,"VOIDHAUL: level not playable: %s\n",err.c_str()); CloseWindow(); return 1; }
+      MOD_SetDecor(lv.decor); gs=GS_MISSION; R3D_Set(true); phase=0; busy=0; PATH.clear(); hasPending=false; TGT.on=false; ov=OV_NONE;
+      Recalc(); MS.turn=0; StartPlayerTurn(); camX=U[0].x*16.f-VIEW_W/2; camY=U[0].y*16.f-VIEW_H/2; introSeen=true;
+      Log("Custom level: "+lv.name+".  "+OBJ_NAME[lv.objective]+", then extract.",P::acc); } }
+  if(!autotest&&!levelMode&&(forceTrailer||!introSeen)) wantTrailer=true;
   while(!WindowShouldClose()){
     if(wantTrailer){ wantTrailer=false; RunTrailer(false); if(!introSeen){ introSeen=true; SaveSettings(); } continue; }
     float dt=std::min(GetFrameTime(),0.05f); if(autotest) dt=1/30.f; T+=dt;
